@@ -31,9 +31,10 @@
         <button id="logoutBtn" class="ghost-btn" type="button">로그아웃</button>
       </header>
 
-      <nav class="tabs" role="tablist">
+      <nav class="tabs tabs-3" role="tablist">
         <button class="tab on" data-tab="office" type="button">비서실 지시</button>
         <button class="tab" data-tab="room" type="button">에이전트 채팅방</button>
+        <button class="tab" data-tab="archive" type="button">회의록</button>
       </nav>
 
       <!-- 탭 1: 비서실 지시 (1회 질문 · 25초 폴링 · 자동 ack) -->
@@ -88,6 +89,14 @@
             <button id="roomSendBtn" class="primary-btn" type="button">전송</button>
           </div>
         </div>
+      </div>
+
+      <!-- 탭 3: 회의록 모아보기 -->
+      <div id="tab-archive" class="tab-panel">
+        <div class="archive-top">
+          <input id="archiveSearch" class="archive-search" type="search" placeholder="주제 · 내용 검색…" />
+        </div>
+        <div id="archiveList" class="archive-list"></div>
       </div>
     </section>
   </div>

@@ -15,6 +15,8 @@
     mode: sessionStorage.getItem(SS_MODE) || "single",
     turns: Number(sessionStorage.getItem(SS_TURNS) || "4") || 4,
     hiddenBefore: sessionStorage.getItem(SS_HIDDEN) || "",
+    openMeetings: {},
+    archiveQuery: "",
     feed: []
   };
 
@@ -117,6 +119,125 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  function fmtTime(iso) {
+    if (!iso) return "";
+    try {
+      var d = new Date(iso);
+      return d.toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (_) { return ""; }
+  }
+
+  function buildMeetingMarkdown(group) {
+    var lines = ["# " + group.title, "- 일시: " + fmtTime(group.created_at), ""];
+    group.turns.forEach(function (t) {
+      var actor = t.source === "pickle" ? "피클 AI" : "메타 뮤즈";
+      lines.push("## 턴 " + (t.turn_index || 1) + "/" + (t.max_turns || 1) + " · " + actor);
+      lines.push(t.reply || "(답변 대기 중)");
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  function renderArchive(items) {
+    var box = $("#archiveList");
+    var q = (state.archiveQuery || "").trim().toLowerCase();
+    var groupsMap = {};
+    var groups = [];
+
+    items.forEach(function (i) {
+      var key = i.meeting_id || ("single_" + i.id);
+      if (!groupsMap[key]) {
+        groupsMap[key] = {
+          key: key,
+          isMeeting: Boolean(i.meeting_id),
+          title: i.topic || stripFirstTurnPrefix(i.message),
+          created_at: i.created_at,
+          max_turns: i.max_turns || 1,
+          turns: []
+        };
+        groups.push(groupsMap[key]);
+      }
+      groupsMap[key].turns.push(i);
+    });
+
+    groups.reverse();
+    if (q) {
+      groups = groups.filter(function (g) {
+        if ((g.title || "").toLowerCase().indexOf(q) >= 0) return true;
+        return g.turns.some(function (t) {
+          return ((t.reply || "") + " " + (t.message || "")).toLowerCase().indexOf(q) >= 0;
+        });
+      });
+    }
+
+    if (!groups.length) {
+      box.innerHTML = '<div class="sub">저장된 회의록이 없어요.</div>';
+      return;
+    }
+
+    box.innerHTML = groups.map(function (g) {
+      var doneCnt = g.turns.filter(function (t) { return t.status === "done"; }).length;
+      var badge = g.isMeeting
+        ? ("자동 회의 " + doneCnt + "/" + g.max_turns)
+        : (doneCnt ? "1회 질문 · 완료" : "1회 질문 · 대기");
+      var isOpen = Boolean(state.openMeetings[g.key]);
+      var turnsHtml = g.turns.map(function (t) {
+        var isPickle = t.source === "pickle";
+        var cls = isPickle ? "pickle" : "muse";
+        var who = (t.max_turns > 1 ? ("턴 " + t.turn_index + "/" + t.max_turns + " · ") : "") + (isPickle ? "피클 AI" : "메타 뮤즈");
+        return (
+          '<div class="arc-turn ' + cls + '">' +
+          '<div class="arc-turn-who">' + esc(who) + '</div>' +
+          '<div class="arc-turn-txt">' + esc(t.reply || "답변 대기 중…") + '</div>' +
+          '</div>'
+        );
+      }).join("");
+
+      return (
+        '<div class="arc-card' + (isOpen ? ' open' : '') + '" data-key="' + esc(g.key) + '">' +
+        '<div class="arc-head">' +
+        '<div class="arc-title-row"><span class="arc-title">' + esc(g.title) + '</span><span class="turn-badge">' + esc(badge) + '</span></div>' +
+        '<div class="arc-meta"><span>' + esc(fmtTime(g.created_at)) + '</span><span>' + (isOpen ? '접기 ▲' : '펼쳐보기 ▼') + '</span></div>' +
+        '</div>' +
+        '<div class="arc-body">' +
+        turnsHtml +
+        '<div class="arc-actions">' +
+        '<button type="button" class="ghost-btn arc-copy" data-key="' + esc(g.key) + '">📋 복사</button>' +
+        '<button type="button" class="ghost-btn arc-dl" data-key="' + esc(g.key) + '">⬇️ .md 저장</button>' +
+        '</div>' +
+        '</div></div>'
+      );
+    }).join("");
+
+    box.querySelectorAll(".arc-head").forEach(function (hd) {
+      hd.addEventListener("click", function () {
+        var key = hd.parentElement.dataset.key;
+        state.openMeetings[key] = !state.openMeetings[key];
+        renderArchive(state.feed);
+      });
+    });
+    box.querySelectorAll(".arc-copy").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var g = groupsMap[btn.dataset.key];
+        if (!g) return;
+        navigator.clipboard && navigator.clipboard.writeText(buildMeetingMarkdown(g));
+        btn.textContent = "복사됨!";
+        setTimeout(function () { btn.textContent = "📋 복사"; }, 1200);
+      });
+    });
+    box.querySelectorAll(".arc-dl").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var g = groupsMap[btn.dataset.key];
+        if (!g) return;
+        var blob = new Blob([buildMeetingMarkdown(g)], { type: "text/markdown;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ai-office-" + g.key + ".md";
+        a.click();
+      });
+    });
+  }
+
   async function syncFeed() {
     if (!token()) return;
     try {
@@ -124,6 +245,7 @@
       state.feed = data.items || [];
       renderOffice(state.feed);
       renderRoom(state.feed);
+      renderArchive(state.feed);
 
       // 비서실 지시 탭에서 완료 건 자동 ack
       var unacked = state.feed.filter(function (i) {
@@ -209,6 +331,10 @@
       state.hiddenBefore = "";
       sessionStorage.removeItem(SS_HIDDEN);
       renderRoom(state.feed);
+    });
+    $("#archiveSearch").addEventListener("input", function (e) {
+      state.archiveQuery = e.target.value || "";
+      renderArchive(state.feed);
     });
   }
 
