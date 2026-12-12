@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AI 비서실 · 피클 × 메타 뮤즈</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- 로그인 게이트 -->
+    <section id="loginView" class="login-view">
+      <div class="login-card">
+        <div class="badge">AI OFFICE · NO.02</div>
+        <h1>피클 × 메타 뮤즈<br />AI 비서실</h1>
+        <p class="sub">허용된 Google 계정으로 로그인하면 비서실 지시와 자동 회의 채팅방이 열립니다.</p>
+        <div id="gSignInBtn" class="g-btn-wrap"></div>
+        <p id="loginStatus" class="login-status"></p>
+      </div>
+    </section>
+
+    <!-- 메인 화면 -->
+    <section id="mainView" class="main-view hidden">
+      <header class="topbar">
+        <div class="topbar-l">
+          <strong>AI 비서실</strong>
+          <span id="userEmail" class="user-email"></span>
+        </div>
+        <button id="logoutBtn" class="ghost-btn" type="button">로그아웃</button>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab on" data-tab="office" type="button">비서실 지시</button>
+        <button class="tab" data-tab="room" type="button">에이전트 채팅방</button>
+      </nav>
+
+      <!-- 탭 1: 비서실 지시 (1회 질문 · 25초 폴링 · 자동 ack) -->
+      <div id="tab-office" class="tab-panel on">
+        <div class="compose-box">
+          <div class="row-between">
+            <span class="label">대상 선택</span>
+            <div class="seg" id="targetSeg">
+              <button type="button" class="seg-btn on" data-target="agent-room">메타 뮤즈</button>
+              <button type="button" class="seg-btn" data-target="pickle">피클 AI</button>
+            </div>
+          </div>
+          <textarea id="officeInput" rows="3" placeholder="지시나 1회 질문을 적어 주세요…"></textarea>
+          <div class="row-end">
+            <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>
+          </div>
+        </div>
+        <div class="sec-head">
+          <span>최근 지시 및 답변</span>
+          <span id="officeSync" class="sync-note">25초마다 동기화</span>
+        </div>
+        <div id="officeList" class="office-list"></div>
+      </div>
+
+      <!-- 탭 2: 에이전트 채팅방 (28초 폴링 · 3인 구분 · 4·6·8턴 자동 회의) -->
+      <div id="tab-room" class="tab-panel">
+        <div class="room-bar">
+          <span id="roomStatus" class="room-status">다음 답변을 기다려요</span>
+          <div class="room-actions">
+            <button id="cleanBtn" class="ghost-btn" type="button">정리</button>
+            <button id="restoreBtn" class="ghost-btn" type="button">되돌리기</button>
+          </div>
+        </div>
+
+        <div id="chatFeed" class="chat-feed"></div>
+
+        <div class="chat-composer">
+          <div class="mode-row">
+            <div class="seg" id="modeSeg">
+              <button type="button" class="seg-btn on" data-mode="single">💬 1회 질문</button>
+              <button type="button" class="seg-btn" data-mode="meeting">🤝 자동 회의</button>
+            </div>
+            <div class="pills hidden" id="turnPills">
+              <button type="button" class="pill on" data-turns="4">4턴</button>
+              <button type="button" class="pill" data-turns="6">6턴</button>
+              <button type="button" class="pill" data-turns="8">8턴</button>
+            </div>
+          </div>
+          <div id="modeHint" class="mode-hint">메타 뮤즈에게 1회 질문을 보냅니다.</div>
+          <div class="input-row">
+            <textarea id="roomInput" rows="2" placeholder="회의 주제나 메시지를 입력…"></textarea>
+            <button id="roomSendBtn" class="primary-btn" type="button">전송</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
