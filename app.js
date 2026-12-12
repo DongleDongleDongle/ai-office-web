@@ -11,12 +11,13 @@
 
   var state = {
     tab: "office",
-    officeTarget: "agent-room",
+    officeTarget: "both",
     mode: sessionStorage.getItem(SS_MODE) || "single",
     turns: Number(sessionStorage.getItem(SS_TURNS) || "4") || 4,
     hiddenBefore: sessionStorage.getItem(SS_HIDDEN) || "",
     openMeetings: {},
     archiveQuery: "",
+    agents: null,
     feed: []
   };
 
@@ -50,8 +51,51 @@
     return data;
   }
 
-  function stripFirstTurnPrefix(text) {
-    return String(text || "").replace(/^\[자동 회의\s+\d+\/\d+\]\s*/, "");
+  function stripPrefix(text) {
+    return String(text || "")
+      .replace(/^\[자동 회의\s+\d+\/(?:\d+|무제한)\]\s*/, "")
+      .replace(/^\[공통 지시\]\s*/, "");
+  }
+
+  function turnsLabel(n) {
+    return Number(n) >= 900 ? "무제한" : String(n);
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "";
+    try {
+      var d = new Date(iso);
+      return d.toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (_) { return ""; }
+  }
+
+  function fmtHMS(iso) {
+    if (!iso) return "";
+    try {
+      var d = new Date(iso);
+      return d.toLocaleTimeString("ko-KR", { hour12: false });
+    } catch (_) { return ""; }
+  }
+
+  function renderAgentStatus(agents, serverTime) {
+    if (serverTime) {
+      $("#lastCheckBadge").classList.remove("hidden");
+      $("#lastCheckTime").textContent = "마지막 확인 " + fmtHMS(serverTime);
+    }
+    if (!agents) return;
+    var muse = agents.muse || {};
+    var pickle = agents.pickle || {};
+
+    var mp = $("#museStatusPill");
+    if (mp) {
+      mp.className = "conn-pill" + (muse.connected ? " online" : "");
+      mp.innerHTML = '<span class="dot"></span> ' + (muse.connected ? "연결됨" : "대기");
+    }
+    var pp = $("#pickleStatusPill");
+    if (pp) {
+      pp.className = "conn-pill" + (pickle.connected ? " online" : "");
+      pp.innerHTML = '<span class="dot"></span> ' + (pickle.connected ? "연결됨" : "대기");
+    }
   }
 
   function renderOffice(items) {
@@ -63,11 +107,12 @@
     }
     box.innerHTML = singles.map(function (i) {
       var who = i.source === "pickle" ? "피클 AI" : "메타 뮤즈";
+      var prefix = i.is_broadcast ? "📢 공통 지시 · " : "";
       var st = i.status === "done" ? "답변 완료" : "대기 중";
       return (
         '<div class="office-card">' +
-        '<div class="office-meta"><span>' + esc(who) + '</span><span>' + esc(st) + '</span></div>' +
-        '<div class="office-q">' + esc(i.message) + '</div>' +
+        '<div class="office-meta"><span>' + esc(prefix + who) + '</span><span>' + esc(st) + '</span></div>' +
+        '<div class="office-q">' + esc(stripPrefix(i.message)) + '</div>' +
         (i.reply ? '<div class="office-a">' + esc(i.reply) + '</div>' : '') +
         '</div>'
       );
@@ -79,14 +124,27 @@
     var list = items.filter(function (i) {
       return !state.hiddenBefore || (i.created_at || "") > state.hiddenBefore;
     });
+
+    var activeMeeting = items.find(function (i) { return i.meeting_id && i.status === "pending"; });
     var hasPending = list.some(function (i) { return i.status === "pending"; });
-    $("#roomStatus").textContent = hasPending ? "다음 답변을 기다려요" : "대화 대기 중";
+
+    if (activeMeeting) {
+      var maxLbl = turnsLabel(activeMeeting.max_turns);
+      $("#roomStatus").textContent = "회의 진행 중 (" + activeMeeting.turn_index + "/" + maxLbl + "턴)";
+      $("#stopMeetingBtn").classList.remove("hidden");
+    } else {
+      $("#roomStatus").textContent = hasPending ? "다음 답변을 기다려요" : "대화 대기 중";
+      $("#stopMeetingBtn").classList.add("hidden");
+    }
 
     var html = [];
     list.forEach(function (i) {
-      var turnBadge = i.meeting_id ? '<span class="turn-badge">회의 ' + i.turn_index + '/' + i.max_turns + '</span>' : "";
+      var turnBadge = i.meeting_id
+        ? '<span class="turn-badge">회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + '</span>'
+        : (i.is_broadcast ? '<span class="bcast-badge">📢 공통 지시</span>' : "");
+
       if ((i.turn_index || 1) === 1) {
-        var promptText = i.meeting_id ? stripFirstTurnPrefix(i.message) : i.message;
+        var promptText = stripPrefix(i.message);
         html.push(
           '<div class="msg-row me">' +
           '<div class="avatar me">나</div>' +
@@ -97,7 +155,7 @@
         );
       } else {
         var toWho = i.source === "pickle" ? "피클 AI" : "메타 뮤즈";
-        html.push('<div class="relay-pill">🤝 회의 ' + i.turn_index + '/' + i.max_turns + ' · ' + esc(toWho) + '에게 전달 중</div>');
+        html.push('<div class="relay-pill">🤝 회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + ' · ' + esc(toWho) + '에게 전달 중</div>');
       }
 
       if (i.status === "done" && i.reply) {
@@ -119,19 +177,11 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function fmtTime(iso) {
-    if (!iso) return "";
-    try {
-      var d = new Date(iso);
-      return d.toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    } catch (_) { return ""; }
-  }
-
   function buildMeetingMarkdown(group) {
     var lines = ["# " + group.title, "- 일시: " + fmtTime(group.created_at), ""];
     group.turns.forEach(function (t) {
       var actor = t.source === "pickle" ? "피클 AI" : "메타 뮤즈";
-      lines.push("## 턴 " + (t.turn_index || 1) + "/" + (t.max_turns || 1) + " · " + actor);
+      lines.push("## 턴 " + (t.turn_index || 1) + "/" + turnsLabel(t.max_turns || 1) + " · " + actor);
       lines.push(t.reply || "(답변 대기 중)");
       lines.push("");
     });
@@ -150,7 +200,7 @@
         groupsMap[key] = {
           key: key,
           isMeeting: Boolean(i.meeting_id),
-          title: i.topic || stripFirstTurnPrefix(i.message),
+          title: i.topic || stripPrefix(i.message),
           created_at: i.created_at,
           max_turns: i.max_turns || 1,
           turns: []
@@ -178,13 +228,13 @@
     box.innerHTML = groups.map(function (g) {
       var doneCnt = g.turns.filter(function (t) { return t.status === "done"; }).length;
       var badge = g.isMeeting
-        ? ("자동 회의 " + doneCnt + "/" + g.max_turns)
+        ? ("자동 회의 " + doneCnt + "/" + turnsLabel(g.max_turns))
         : (doneCnt ? "1회 질문 · 완료" : "1회 질문 · 대기");
       var isOpen = Boolean(state.openMeetings[g.key]);
       var turnsHtml = g.turns.map(function (t) {
         var isPickle = t.source === "pickle";
         var cls = isPickle ? "pickle" : "muse";
-        var who = (t.max_turns > 1 ? ("턴 " + t.turn_index + "/" + t.max_turns + " · ") : "") + (isPickle ? "피클 AI" : "메타 뮤즈");
+        var who = (t.max_turns > 1 ? ("턴 " + t.turn_index + "/" + turnsLabel(t.max_turns) + " · ") : "") + (isPickle ? "피클 AI" : "메타 뮤즈");
         return (
           '<div class="arc-turn ' + cls + '">' +
           '<div class="arc-turn-who">' + esc(who) + '</div>' +
@@ -243,11 +293,12 @@
     try {
       var data = await api("/api/agent-chat/feed");
       state.feed = data.items || [];
+      state.agents = data.agents || null;
+      renderAgentStatus(state.agents, data.server_time);
       renderOffice(state.feed);
       renderRoom(state.feed);
       renderArchive(state.feed);
 
-      // 비서실 지시 탭에서 완료 건 자동 ack
       var unacked = state.feed.filter(function (i) {
         return !i.meeting_id && i.status === "done" && !i.acked;
       });
@@ -255,6 +306,15 @@
         api("/api/muse-chat/ack", { method: "POST", body: JSON.stringify({ id: i.id }) }).catch(function () {});
       });
     } catch (_) {}
+  }
+
+  function updateTargetHint() {
+    var hints = {
+      "both": "피클 AI와 메타 뮤즈에게 동시에 공통 지시를 보냅니다. ('멈춰' 전송 시 진행 중인 회의 중단)",
+      "agent-room": "메타 뮤즈가 60초마다 새 지시를 확인하고 답변해요.",
+      "pickle": "피클 AI가 5분마다 새 지시를 확인하고 답변해요."
+    };
+    $("#officeTargetHint").textContent = hints[state.officeTarget] || "";
   }
 
   function updateModeUI() {
@@ -267,9 +327,10 @@
     document.querySelectorAll("#turnPills .pill").forEach(function (p) {
       p.classList.toggle("on", Number(p.dataset.turns) === state.turns);
     });
+    var tLabel = state.turns >= 900 ? "무제한(결론 나거나 중단할 때까지)" : (state.turns + "턴 동안");
     $("#modeHint").textContent =
       state.mode === "meeting"
-        ? "메타 뮤즈 ↔ 피클 AI가 " + state.turns + "턴 동안 자동 회의를 진행합니다."
+        ? "메타 뮤즈 ↔ 피클 AI가 " + tLabel + " 자동 회의를 진행합니다."
         : "메타 뮤즈에게 1회 질문을 보냅니다.";
   }
 
@@ -284,10 +345,11 @@
       });
     });
 
-    document.querySelectorAll("#targetSeg .seg-btn").forEach(function (b) {
-      b.addEventListener("click", function () {
-        state.officeTarget = b.dataset.target;
-        document.querySelectorAll("#targetSeg .seg-btn").forEach(function (x) { x.classList.toggle("on", x === b); });
+    document.querySelectorAll("#targetCards .agent-card").forEach(function (card) {
+      card.addEventListener("click", function () {
+        state.officeTarget = card.dataset.target;
+        document.querySelectorAll("#targetCards .agent-card").forEach(function (c) { c.classList.toggle("on", c === card); });
+        updateTargetHint();
       });
     });
 
@@ -321,6 +383,14 @@
       syncFeed();
     });
 
+    $("#stopMeetingBtn").addEventListener("click", async function () {
+      await api("/api/muse-chat/meeting/stop", {
+        method: "POST",
+        body: JSON.stringify({})
+      });
+      syncFeed();
+    });
+
     $("#cleanBtn").addEventListener("click", function () {
       var last = state.feed[state.feed.length - 1];
       state.hiddenBefore = last ? last.created_at : new Date().toISOString();
@@ -342,6 +412,7 @@
     $("#loginView").classList.add("hidden");
     $("#mainView").classList.remove("hidden");
     $("#userEmail").textContent = sessionStorage.getItem(SS_EMAIL) || "";
+    updateTargetHint();
     updateModeUI();
     syncFeed();
   }
