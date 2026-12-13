@@ -333,3 +333,10 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .rating-period { display: flex; gap: 5px; }
 .period-btn { flex: 1; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 9px; padding: 6px 0; font-size: 12px; font-weight: 700; cursor: pointer; }
 .period-btn.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* ===== 인건비: 등급 + 비용 ===== */
+.payroll-item { gap: 6px; }
+.payroll-item b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pay-grade { font-size: 10.5px !important; font-weight: 700 !important; color: var(--muted) !important; white-space: nowrap; }
+.pay-cost { font-size: 11px !important; font-weight: 700 !important; color: #0ca678 !important; white-space: nowrap; }
+.pay-cost.paid { color: #b35c00 !important; }

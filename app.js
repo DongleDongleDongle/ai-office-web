@@ -35,7 +35,7 @@
     { id: "pickle", ico: "🥒", name: "피클", cost: "무료" },
     { id: "agent-room", ico: "🎧", name: "뮤즈", cost: "무료" },
     { id: "gemini", ico: "✨", name: "Gemini", cost: "무료" },
-    { id: "dot", ico: "⚫", name: "ChatGPT Dot", cost: "무료" },
+    { id: "dot", ico: "⚫", name: "ChatGPT Dot", cost: "월 $20 (Plus)" },
     { id: "groq", ico: "⚡", name: "Groq", cost: "무료" }
   ];
   var WIKI_MARKERS = ["\n\n[업무 데이터베이스", "\n\n[회사 공통 지식창고"];
@@ -259,10 +259,13 @@
       var st = (state.staffStats || {})[p.id] || {};
       var wk = st.weekly || {};
       var mo = st.monthly || {};
-      var label = (wk.count || mo.count)
+      var gradeTxt = (wk.count || mo.count)
         ? "주간 " + (wk.grade || "-") + " · 월말 " + (mo.grade || "-")
-        : "무료";
-      return '<li class="payroll-item"><b>' + p.ico + " " + esc(p.name) + '</b><span>' + esc(label) + "</span></li>";
+        : "평가 전";
+      var paid = p.cost !== "무료";
+      return '<li class="payroll-item"><b>' + p.ico + " " + esc(p.name) + '</b>' +
+        '<span class="pay-grade">' + esc(gradeTxt) + '</span>' +
+        '<span class="pay-cost' + (paid ? " paid" : "") + '">' + esc(p.cost) + "</span></li>";
     }).join("");
 
     renderRevenue();
