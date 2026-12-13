@@ -195,9 +195,11 @@
   function renderAgentsStatus(agents, serverTime) {
     var badge = $("#lastCheckBadge");
     var timeEl = $("#lastCheckTime");
+    var dotEl = $("#lastCheckDot");
     if (serverTime && badge && timeEl) {
       badge.classList.remove("hidden");
       timeEl.textContent = "최근 확인 " + fmtTime(serverTime);
+      if (dotEl) dotEl.className = "dot on";
     }
     if (!agents) return;
     var map = [
