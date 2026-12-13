@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>준's AI 사무실 · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-3" />
+  <link rel="stylesheet" href="style.css?v=20261213-4" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -102,6 +102,18 @@
               </div>
             </div>
 
+            <div class="agent-card" data-target="groq" role="button" tabindex="0">
+              <div class="agent-card-top">
+                <span class="agent-ico">⚡</span>
+                <span class="agent-name">Groq</span>
+                <span class="conn-pill" id="groqStatusPill"><span class="dot"></span> 대기</span>
+              </div>
+              <div class="agent-card-foot">
+                <span class="agent-sub">초고속 분석·팩트체크</span>
+                <button type="button" class="toggle-chip on" data-toggle="groq">활성</button>
+              </div>
+            </div>
+
             <div class="agent-card coming-soon" aria-disabled="true">
               <div class="agent-card-top">
                 <span class="agent-ico">🚀</span>
@@ -115,7 +127,7 @@
           </div>
 
           <div class="active-bar">
-            <span id="activeSummary" class="active-summary">활성 AI: 메타 뮤즈 · 피클 AI · Gemini · ChatGPT Dot</span>
+            <span id="activeSummary" class="active-summary">활성 AI: 메타 뮤즈 · 피클 AI · Gemini · ChatGPT Dot · Groq</span>
             <button id="openCustomRoomBtn" class="mini-link-btn" type="button">선택 협업방 열기 →</button>
           </div>
 
@@ -204,6 +216,6 @@
       </div>
     </section>
   </div>
-  <script src="app.js?v=20261213"></script>
+  <script src="app.js?v=20261213-4"></script>
 </body>
 </html>

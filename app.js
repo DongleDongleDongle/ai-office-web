@@ -13,12 +13,13 @@
   var LS_ROOMS = "ai_office_custom_rooms";
   var LS_CUR_ROOM = "ai_office_cur_room";
 
-  var ALL_AGENTS = ["agent-room", "pickle", "gemini", "dot"];
+  var ALL_AGENTS = ["agent-room", "pickle", "gemini", "dot", "groq"];
   var AGENT_META = {
     "agent-room": { cls: "muse", name: "메타 뮤즈", short: "뮤즈", ico: "🎧", init: "뮤" },
     "pickle": { cls: "pickle", name: "피클 AI", short: "피클", ico: "🥒", init: "피" },
     "gemini": { cls: "gemini", name: "Gemini", short: "Gemini", ico: "✨", init: "제" },
-    "dot": { cls: "dot", name: "ChatGPT Dot", short: "Dot", ico: "⚫", init: "D" }
+    "dot": { cls: "dot", name: "ChatGPT Dot", short: "Dot", ico: "⚫", init: "D" },
+    "groq": { cls: "groq", name: "Groq", short: "Groq", ico: "⚡", init: "G" }
   };
 
   function loadJson(key, fallback) {
@@ -173,7 +174,8 @@
       ["muse", "#museStatusPill"],
       ["pickle", "#pickleStatusPill"],
       ["gemini", "#geminiStatusPill"],
-      ["dot", "#dotStatusPill"]
+      ["dot", "#dotStatusPill"],
+      ["groq", "#groqStatusPill"]
     ];
     map.forEach(function (pair) {
       var info = agents[pair[0]] || {};
@@ -459,7 +461,8 @@
       "agent-room": "메타 뮤즈가 60초마다 새 지시를 확인하고 답변해요.",
       "pickle": "피클 AI가 5분마다 새 지시를 확인하고 답변해요.",
       "gemini": "Gemini가 전략·리서치 관점으로 즉시 답변해요.",
-      "dot": "ChatGPT Dot이 Gmail 알림 + MCP로 답변해요."
+      "dot": "ChatGPT Dot이 Gmail 알림 + MCP로 답변해요.",
+      "groq": "Groq가 초고속 분석·팩트체크 관점으로 즉시 답변해요."
     };
     $("#officeTargetHint").textContent = hints[state.officeTarget] || "";
   }
@@ -543,7 +546,7 @@
       $("#roomAllInput").value = "";
       await api("/api/muse-chat/send", {
         method: "POST",
-        body: JSON.stringify({ message: msg, source: "agent-room", meeting_turns: state.turnsAll, participants: "all4", room_id: "all" })
+        body: JSON.stringify({ message: msg, source: "agent-room", meeting_turns: state.turnsAll, participants: "all5", room_id: "all" })
       });
       syncFeed();
     });

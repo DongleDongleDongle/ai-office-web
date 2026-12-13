@@ -13,6 +13,8 @@
   --gemini-ink: #174ea6;
   --dot: #eceff1;
   --dot-ink: #1f2937;
+  --groq: #fff0e6;
+  --groq-ink: #b84200;
   --accent: #1b64da;
   --green: #12b886;
   --red: #e03131;
@@ -118,6 +120,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .avatar.muse { background: var(--muse); color: var(--muse-ink); }
 .avatar.gemini { background: var(--gemini); color: var(--gemini-ink); }
 .avatar.dot { background: var(--dot); color: var(--dot-ink); }
+.avatar.groq { background: var(--groq); color: var(--groq-ink); }
 
 .bubble-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; align-items: flex-start; }
 .msg-row.me .bubble-wrap { align-items: flex-end; flex: 0 1 auto; }
@@ -130,6 +133,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .bubble.muse { background: var(--muse); color: #2b1657; border-top-left-radius: 4px; }
 .bubble.gemini { background: var(--gemini); color: var(--gemini-ink); border-top-left-radius: 4px; }
 .bubble.dot { background: var(--dot); color: var(--dot-ink); border-top-left-radius: 4px; width: auto; height: auto; }
+.bubble.groq { background: var(--groq); color: var(--groq-ink); border-top-left-radius: 4px; }
 
 .relay-pill { align-self: center; font-size: 11px; color: var(--muted); background: #eaecef; padding: 4px 10px; border-radius: 999px; }
 
