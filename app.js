@@ -1344,7 +1344,9 @@
   }
 
   function enterMain(email) {
-    $("#userEmail").textContent = email || "";
+    // 개인정보 보호: 로그인한 이메일 주소는 화면에 표시하지 않는다(인증은 세션 토큰으로 유지).
+    var emailEl = $("#userEmail");
+    if (emailEl) emailEl.textContent = "";
     $("#loginView").classList.add("hidden");
     $("#mainView").classList.remove("hidden");
     renderActiveToggles();
