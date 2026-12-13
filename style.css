@@ -166,6 +166,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 @media (max-width: 420px) {
   .topbar, .compose-box, .chat-composer { padding-left: 10px; padding-right: 10px; }
   .agent-cards { grid-template-columns: 1fr; }
+  .user-email { display: none; }
 }
 
 /* ===== 사장님 업무 첫 화면 카드 ===== */
