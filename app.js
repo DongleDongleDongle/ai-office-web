@@ -100,7 +100,8 @@
     revDeleteArm: null,
     ratingTarget: null,
     ratingScore: 0,
-    ratingPeriod: "weekly"
+    ratingPeriod: "weekly",
+    ratingSaving: false
   };
 
   function $(sel) { return document.querySelector(sel); }
@@ -416,15 +417,26 @@
     });
   }
 
+  // 저장 버튼은 한 번 저장에 성공하면 disabled 로 잠근다. 시트를 다시 열 때 이 잠금을
+  // 풀지 않으면 두 번째 AI 평가부터 버튼이 눌리지 않는다(새로고침 전까지 먹통).
+  function resetRatingSaveBtn() {
+    var btn = $("#ratingSave");
+    if (!btn) return;
+    btn.disabled = false;
+    btn.textContent = "평가 저장";
+  }
+
   function openRatingSheet(agent, meetingId) {
     var meta = AGENT_META[agent] || { name: agent };
     state.ratingTarget = { agent: agent, meetingId: meetingId || null };
     state.ratingScore = 0;
     state.ratingPeriod = "weekly";
+    state.ratingSaving = false;
     $("#ratingTitle").textContent = (meta.ico || "") + " " + (meta.name || agent) + " 평가" + (meetingId ? " · 회의 " + meetingId : "");
     $("#ratingComment").value = "";
     renderRatingStars();
     renderRatingPeriod();
+    resetRatingSaveBtn();
     $("#ratingSheet").classList.remove("hidden");
   }
 
@@ -432,6 +444,7 @@
     $("#ratingSheet").classList.add("hidden");
     state.ratingTarget = null;
     state.ratingScore = 0;
+    resetRatingSaveBtn();
   }
 
   function renderRatingStars() {
@@ -448,23 +461,39 @@
   }
 
   async function saveRating() {
-    if (!state.ratingTarget) return;
+    if (state.ratingSaving) return;            // 연타로 두 번 저장되는 것 방지
+    if (!state.ratingTarget) { closeRatingSheet(); return; }
     if (!state.ratingScore) { $("#ratingTitle").textContent = "별점(★1~5)을 먼저 골라 주세요"; return; }
+    var target = state.ratingTarget;
     var payload = {
-      agent: state.ratingTarget.agent,
+      agent: target.agent,
       score: state.ratingScore,
       comment: $("#ratingComment").value.trim(),
       period_type: state.ratingPeriod || "weekly"
     };
-    if (state.ratingTarget.meetingId) payload.meeting_id = state.ratingTarget.meetingId;
+    if (target.meetingId) payload.meeting_id = target.meetingId;
     var btn = $("#ratingSave");
-    btn.disabled = true;
+    state.ratingSaving = true;
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
     try {
-      await api("/api/office/ratings", { method: "POST", body: JSON.stringify(payload) });
+      var out = await api("/api/office/ratings", { method: "POST", body: JSON.stringify(payload) });
+      if (out && out.staff_stats) {           // 저장 응답의 KPI를 바로 반영
+        state.staffStats = out.staff_stats;
+        renderStaffRatings();
+      }
       closeRatingSheet();
       await syncFeed();
     } catch (err) {
-      btn.disabled = false;
+      var msg = (err && err.message) || "오류";
+      if (msg === "401") {
+        closeRatingSheet();
+      } else {
+        // 실패해도 시트는 열어 둔 채 바로 다시 저장할 수 있게 복구한다.
+        $("#ratingTitle").textContent = "저장 실패 — 다시 시도해 주세요 (" + msg + ")";
+      }
+    } finally {
+      state.ratingSaving = false;
+      if (btn) { btn.disabled = false; btn.textContent = "평가 저장"; }  // ← 다음 AI 평가를 위해 반드시 해제
     }
   }
 
@@ -1243,6 +1272,9 @@
     $("#ratingSave").addEventListener("click", saveRating);
     $("#ratingSheet").addEventListener("click", function (e) {
       if (e.target === $("#ratingSheet")) closeRatingSheet();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !$("#ratingSheet").classList.contains("hidden")) closeRatingSheet();
     });
 
     // ---- 업무 보드 ----
