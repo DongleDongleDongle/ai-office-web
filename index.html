@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jun's International · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-14" />
+  <link rel="stylesheet" href="style.css?v=20261213-21" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -42,6 +42,7 @@
         <button class="tab" data-tab="room-custom" type="button">선택 협업방</button>
         <button class="tab" data-tab="archive" type="button">회의록</button>
         <button class="tab" data-tab="database" type="button">업무 데이터베이스</button>
+        <button class="tab" data-tab="library" type="button">자료실</button>
       </nav>
       </div>
 
@@ -237,6 +238,7 @@
           </div>
 
           <div id="officeTargetHint" class="mode-hint">활성화된 AI에게 동시에 공통 지시를 보냅니다.</div>
+          <div id="officePresets" class="preset-row"></div>
           <textarea id="officeInput" rows="3" placeholder="사장님 업무 내용을 입력해 주세요…"></textarea>
           <div class="row-end">
             <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>
@@ -335,6 +337,7 @@
             </div>
           </div>
           <div id="modeHintAll" class="mode-hint">메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 4턴 동안 협업합니다.</div>
+          <div id="roomAllPresets" class="preset-row"></div>
           <div class="input-row">
             <textarea id="roomAllInput" rows="2" placeholder="모든 AI 협업방 주제 입력…"></textarea>
             <button id="roomAllSendBtn" class="primary-btn" type="button">전송</button>
@@ -421,6 +424,43 @@
           <p class="wiki-note">저장한 내용은 모든 AI 회의 턴에 사규·지식·최근 회의 결론과 함께 자동 주입됩니다.</p>
         </div>
       </div>
+
+      <!-- 탭: 자료실 -->
+      <div id="tab-library" class="tab-panel">
+        <div class="lib-top">
+          <div id="libFilters" class="lib-filters">
+            <button class="lib-filter on" type="button" data-cat="all">전체</button>
+            <button class="lib-filter" type="button" data-cat="deliverable">산출물</button>
+            <button class="lib-filter" type="button" data-cat="guide">가이드</button>
+            <button class="lib-filter" type="button" data-cat="link">링크</button>
+            <button class="lib-filter" type="button" data-cat="template">템플릿</button>
+          </div>
+          <input id="libSearch" class="archive-search" type="search" placeholder="제목 · 설명 · 경로 검색…" />
+        </div>
+        <div class="lib-actions">
+          <span id="libSummary" class="board-summary"></span>
+          <button id="libAddBtn" class="primary-btn" type="button">+ 자료 등록</button>
+        </div>
+        <div id="libForm" class="task-form hidden">
+          <input id="libTitle" type="text" placeholder="자료 제목" />
+          <div class="task-form-row">
+            <select id="libCategory">
+              <option value="deliverable">산출물</option>
+              <option value="guide">가이드</option>
+              <option value="link">링크</option>
+              <option value="template">템플릿</option>
+            </select>
+            <input id="libAuthor" type="text" placeholder="등록자 (기본 pickle)" />
+          </div>
+          <input id="libPath" type="text" placeholder="경로 또는 링크 (예: documents/x.html, https://…, mini-app:…)" />
+          <textarea id="libDesc" rows="2" placeholder="설명 (선택)"></textarea>
+          <div class="row-end gap-6">
+            <button id="libCancel" class="ghost-btn" type="button">취소</button>
+            <button id="libSave" class="primary-btn" type="button">등록</button>
+          </div>
+        </div>
+        <div id="libGrid" class="lib-grid"></div>
+      </div>
     </section>
 
     <!-- 직원 평가 시트 -->
@@ -440,6 +480,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=20261213-20"></script>
+  <script src="app.js?v=20261213-21"></script>
 </body>
 </html>

@@ -46,6 +46,13 @@
     ["tasks", "🗂️ 업무"],
     ["priority", "🎯 오늘 우선순위"]
   ];
+  var QUICK_PRESETS = [
+    { ico: "💡", label: "신규 수익모델 발굴", text: "Jun's International의 월 100만 원 수익 목표를 달성할 수 있는 새로운 무자본·소자본 수익 파이프라인 아이디어와 구체적 실행방안을 도출하라." },
+    { ico: "📊", label: "시장 동향 & 리스크 점검", text: "현재 진행 중인 KDP 컬러링북 및 부업 파이프라인과 관련하여 최신 트렌드와 잠재적 법령·계정 리스크를 집중 팩트체크하라." },
+    { ico: "🎨", label: "크리에이티브 콘텐츠 기획", text: "메타 뮤즈 주도로 신규 디지털 콘텐츠(BGM·숏폼 영상·디지털 템플릿 번들) 상품 기획 및 상세 카피 초안을 작성하라." },
+    { ico: "⚡", label: "실무 패키지 재설계", text: "과거 실패/보류 교훈(크몽 저가 경쟁 등)을 반영해 즉시 판매 가능한 10~20만 원대 소형 실무 패키지 서비스 모델을 현실성 위주로 재설계하라." }
+  ];
+  var LIB_CATEGORIES = { deliverable: "산출물", guide: "가이드", link: "링크", template: "템플릿" };
 
   function loadJson(key, fallback) {
     try {
@@ -97,6 +104,10 @@
     latestBriefing: null,
     revenueSummary: null,
     staffStats: {},
+    resources: [],
+    libCat: "all",
+    libQuery: "",
+    libDeleteArm: null,
     revDeleteArm: null,
     ratingTarget: null,
     ratingScore: 0,
@@ -689,6 +700,123 @@
     }
   }
 
+  /* ---------- ⚡ 빠른 지시 프리셋 ---------- */
+  function bindPresets(boxSel, inputSel) {
+    var box = $(boxSel);
+    var input = $(inputSel);
+    if (!box || !input) return;
+    box.innerHTML = QUICK_PRESETS.map(function (p, i) {
+      return '<button type="button" class="preset-chip" data-preset="' + i + '"><b>' + p.ico + "</b> " + esc(p.label) + "</button>";
+    }).join("");
+    box.querySelectorAll("[data-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = QUICK_PRESETS[Number(btn.dataset.preset)];
+        if (!p) return;
+        input.value = p.text;
+        sessionStorage.setItem(boxSel + ":preset", btn.dataset.preset);
+        input.focus();
+        box.querySelectorAll(".preset-chip").forEach(function (b) { b.classList.toggle("on", b === btn); });
+      });
+    });
+  }
+
+  /* ---------- 📂 회사 자료실 ---------- */
+  function libCardHtml(r) {
+    var path = String(r.url_or_path || "");
+    var canOpen = /^https?:\/\//i.test(path);
+    var isMini = path.indexOf("mini-app:") === 0;
+    return '<article class="lib-card" data-res="' + esc(r.id) + '">' +
+      '<div class="lib-card-top"><span class="lib-cat ' + esc(r.category) + '">' + esc(LIB_CATEGORIES[r.category] || r.category) + "</span>" +
+      '<button type="button" class="lib-del" data-libdel="' + esc(r.id) + '" title="삭제">×</button></div>' +
+      '<div class="lib-title">' + esc(r.title) + "</div>" +
+      (r.description ? '<div class="lib-desc">' + esc(r.description) + "</div>" : "") +
+      (path ? '<div class="lib-path">' + esc(path) + "</div>" : "") +
+      '<div class="lib-meta">' + esc(r.author || "pickle") + " · " + esc(shortTime(r.created_at) || String(r.created_at || "").slice(0, 10)) + "</div>" +
+      '<div class="lib-btns">' +
+      (path ? '<button type="button" class="ghost-btn lib-copy" data-libcopy="' + esc(r.id) + '">📋 복사</button>' : "") +
+      (canOpen ? '<button type="button" class="ghost-btn lib-open" data-libopen="' + esc(r.id) + '">↗ 열기</button>' : "") +
+      (isMini ? '<span class="lib-hint">피클 앱에서 열려요</span>' : "") +
+      "</div></article>";
+  }
+
+  function copyText(text, btn) {
+    var done = function () {
+      if (!btn) return;
+      btn.textContent = "✅ 복사됨";
+      setTimeout(function () { btn.textContent = "📋 복사"; }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { done(); });
+      return;
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    done();
+  }
+
+  function renderLibrary() {
+    var box = $("#libGrid");
+    if (!box) return;
+    var all = state.resources || [];
+    var q = state.libQuery.trim().toLowerCase();
+    var list = all.filter(function (r) {
+      if (state.libCat !== "all" && r.category !== state.libCat) return false;
+      if (!q) return true;
+      return [r.title, r.description, r.url_or_path].join(" ").toLowerCase().indexOf(q) >= 0;
+    }).sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
+
+    document.querySelectorAll("#libFilters .lib-filter").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.cat === state.libCat);
+    });
+    $("#libSummary").textContent = "자료 " + all.length + "건" + (list.length !== all.length ? " · 표시 " + list.length + "건" : "");
+
+    if (!list.length) {
+      box.innerHTML = '<div class="proj-empty">조건에 맞는 자료가 없습니다.' + (all.length ? "" : " 위 <b>+ 자료 등록</b>으로 첫 자료를 올려 보세요.") + "</div>";
+      return;
+    }
+    box.innerHTML = list.map(libCardHtml).join("");
+
+    box.querySelectorAll("[data-libcopy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = all.filter(function (x) { return x.id === btn.dataset.libcopy; })[0];
+        if (r) copyText(r.url_or_path || r.title, btn);
+      });
+    });
+    box.querySelectorAll("[data-libopen]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = all.filter(function (x) { return x.id === btn.dataset.libopen; })[0];
+        if (r && /^https?:\/\//i.test(r.url_or_path || "")) window.open(r.url_or_path, "_blank", "noopener");
+      });
+    });
+    box.querySelectorAll("[data-libdel]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var id = btn.dataset.libdel;
+        if (state.libDeleteArm !== id) {
+          state.libDeleteArm = id;
+          btn.classList.add("confirm");
+          btn.textContent = "삭제?";
+          setTimeout(function () {
+            if (state.libDeleteArm === id) {
+              state.libDeleteArm = null;
+              btn.classList.remove("confirm");
+              btn.textContent = "×";
+            }
+          }, 3000);
+          return;
+        }
+        state.libDeleteArm = null;
+        try {
+          await api("/api/office/resources/" + encodeURIComponent(id), { method: "DELETE" });
+          await syncFeed();
+        } catch (err) {}
+      });
+    });
+  }
+
   function renderFeedInto(box, statusEl, stopBtn, list, activeNote) {
     var activeMeeting = list.find(function (i) { return i.meeting_id && i.status === "pending"; });
     var hasPending = list.some(function (i) { return i.status === "pending"; });
@@ -1030,11 +1158,13 @@
       state.latestBriefing = data.latest_briefing || null;
       state.revenueSummary = data.revenue_summary || null;
       state.staffStats = data.staff_stats || {};
+      state.resources = data.resources || [];
       renderAgentsStatus(state.agents, data.server_time);
       renderHome();
       renderBoard();
       renderInbox();
       renderWiki();
+      renderLibrary();
       renderRooms(state.feed);
       renderArchive(state.feed);
 
@@ -1341,6 +1471,58 @@
       if (el) el.addEventListener("input", function () { state.wikiDirty = true; });
     });
     $("#wikiSaveBtn").addEventListener("click", saveWiki);
+
+    // ---- ⚡ 빠른 지시 프리셋 ----
+    bindPresets("#officePresets", "#officeInput");
+    bindPresets("#roomAllPresets", "#roomAllInput");
+
+    // ---- 📂 회사 자료실 ----
+    $("#libAddBtn").addEventListener("click", function () {
+      $("#libForm").classList.toggle("hidden");
+      if (!$("#libForm").classList.contains("hidden")) $("#libTitle").focus();
+    });
+    $("#libCancel").addEventListener("click", function () {
+      $("#libForm").classList.add("hidden");
+      $("#libTitle").value = "";
+      $("#libPath").value = "";
+      $("#libDesc").value = "";
+      $("#libAuthor").value = "";
+    });
+    $("#libSave").addEventListener("click", async function () {
+      var title = $("#libTitle").value.trim();
+      if (!title) { $("#libTitle").focus(); return; }
+      var btn = $("#libSave");
+      btn.disabled = true;
+      try {
+        await api("/api/office/resources", {
+          method: "POST",
+          body: JSON.stringify({
+            title: title,
+            category: $("#libCategory").value,
+            description: $("#libDesc").value.trim(),
+            url_or_path: $("#libPath").value.trim(),
+            author: $("#libAuthor").value.trim() || "pickle"
+          })
+        });
+        $("#libTitle").value = "";
+        $("#libPath").value = "";
+        $("#libDesc").value = "";
+        $("#libAuthor").value = "";
+        $("#libForm").classList.add("hidden");
+        await syncFeed();
+      } catch (err) {}
+      btn.disabled = false;
+    });
+    $("#libSearch").addEventListener("input", function (e) {
+      state.libQuery = e.target.value;
+      renderLibrary();
+    });
+    document.querySelectorAll("#libFilters .lib-filter").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.libCat = btn.dataset.cat;
+        renderLibrary();
+      });
+    });
   }
 
   function enterMain(email) {
