@@ -11,7 +11,7 @@
 
   var state = {
     tab: "office",
-    officeTarget: "both",
+    officeTarget: "all",
     mode: sessionStorage.getItem(SS_MODE) || "single",
     turns: Number(sessionStorage.getItem(SS_TURNS) || "4") || 4,
     hiddenBefore: sessionStorage.getItem(SS_HIDDEN) || "",
@@ -85,6 +85,7 @@
     if (!agents) return;
     var muse = agents.muse || {};
     var pickle = agents.pickle || {};
+    var gemini = agents.gemini || {};
 
     var mp = $("#museStatusPill");
     if (mp) {
@@ -96,6 +97,17 @@
       pp.className = "conn-pill" + (pickle.connected ? " online" : "");
       pp.innerHTML = '<span class="dot"></span> ' + (pickle.connected ? "연결됨" : "대기");
     }
+    var gp = $("#geminiStatusPill");
+    if (gp) {
+      gp.className = "conn-pill" + (gemini.connected ? " online" : "");
+      gp.innerHTML = '<span class="dot"></span> ' + (gemini.connected ? "연결됨" : "대기");
+    }
+  }
+
+  function actorMeta(source) {
+    if (source === "pickle") return { cls: "pickle", name: "피클 AI", init: "피" };
+    if (source === "gemini") return { cls: "gemini", name: "Gemini", init: "제" };
+    return { cls: "muse", name: "메타 뮤즈", init: "뮤" };
   }
 
   function renderOffice(items) {
@@ -106,7 +118,7 @@
       return;
     }
     box.innerHTML = singles.map(function (i) {
-      var who = i.source === "pickle" ? "피클 AI" : "메타 뮤즈";
+      var who = actorMeta(i.source).name;
       var prefix = i.is_broadcast ? "📢 공통 지시 · " : "";
       var st = i.status === "done" ? "답변 완료" : "대기 중";
       return (
@@ -154,21 +166,18 @@
           '</div></div>'
         );
       } else {
-        var toWho = i.source === "pickle" ? "피클 AI" : "메타 뮤즈";
+        var toWho = actorMeta(i.source).name;
         html.push('<div class="relay-pill">🤝 회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + ' · ' + esc(toWho) + '에게 전달 중</div>');
       }
 
       if (i.status === "done" && i.reply) {
-        var isPickle = i.source === "pickle";
-        var cls = isPickle ? "pickle" : "muse";
-        var name = isPickle ? "피클 AI" : "메타 뮤즈";
-        var init = isPickle ? "피" : "뮤";
+        var meta = actorMeta(i.source);
         html.push(
           '<div class="msg-row">' +
-          '<div class="avatar ' + cls + '">' + init + '</div>' +
+          '<div class="avatar ' + meta.cls + '">' + meta.init + '</div>' +
           '<div class="bubble-wrap">' +
-          '<div class="actor-line"><span>' + name + '</span>' + turnBadge + '</div>' +
-          '<div class="bubble ' + cls + '">' + esc(i.reply) + '</div>' +
+          '<div class="actor-line"><span>' + meta.name + '</span>' + turnBadge + '</div>' +
+          '<div class="bubble ' + meta.cls + '">' + esc(i.reply) + '</div>' +
           '</div></div>'
         );
       }
@@ -232,9 +241,9 @@
         : (doneCnt ? "1회 질문 · 완료" : "1회 질문 · 대기");
       var isOpen = Boolean(state.openMeetings[g.key]);
       var turnsHtml = g.turns.map(function (t) {
-        var isPickle = t.source === "pickle";
-        var cls = isPickle ? "pickle" : "muse";
-        var who = (t.max_turns > 1 ? ("턴 " + t.turn_index + "/" + turnsLabel(t.max_turns) + " · ") : "") + (isPickle ? "피클 AI" : "메타 뮤즈");
+        var meta = actorMeta(t.source);
+        var cls = meta.cls;
+        var who = (t.max_turns > 1 ? ("턴 " + t.turn_index + "/" + turnsLabel(t.max_turns) + " · ") : "") + meta.name;
         return (
           '<div class="arc-turn ' + cls + '">' +
           '<div class="arc-turn-who">' + esc(who) + '</div>' +
@@ -310,9 +319,11 @@
 
   function updateTargetHint() {
     var hints = {
-      "both": "피클 AI와 메타 뮤즈에게 동시에 공통 지시를 보냅니다. ('멈춰' 전송 시 진행 중인 회의 중단)",
+      "all": "피클 AI, 메타 뮤즈, Gemini에게 동시에 공통 지시를 보냅니다. ('멈춰' 전송 시 진행 중인 회의 중단)",
+      "both": "피클 AI와 메타 뮤즈에게 동시에 공통 지시를 보냅니다.",
       "agent-room": "메타 뮤즈가 60초마다 새 지시를 확인하고 답변해요.",
-      "pickle": "피클 AI가 5분마다 새 지시를 확인하고 답변해요."
+      "pickle": "피클 AI가 5분마다 새 지시를 확인하고 답변해요.",
+      "gemini": "Gemini가 전략·리서치 관점으로 바로 답변해요."
     };
     $("#officeTargetHint").textContent = hints[state.officeTarget] || "";
   }
@@ -330,7 +341,7 @@
     var tLabel = state.turns >= 900 ? "무제한(결론 나거나 중단할 때까지)" : (state.turns + "턴 동안");
     $("#modeHint").textContent =
       state.mode === "meeting"
-        ? "메타 뮤즈 ↔ 피클 AI가 " + tLabel + " 자동 회의를 진행합니다."
+        ? "메타 뮤즈 ↔ 피클 AI ↔ Gemini가 " + tLabel + " 3자 자동 회의를 진행합니다."
         : "메타 뮤즈에게 1회 질문을 보냅니다.";
   }
 
