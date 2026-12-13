@@ -54,7 +54,7 @@
     activeAgents: initialActive,
     customRooms: initialRooms,
     currentCustomRoomId: localStorage.getItem(LS_CUR_ROOM) || initialRooms[0].id,
-    turnsAll: Number(sessionStorage.getItem(SS_TURNS_ALL) || "4") || 4,
+    turnsAll: Number(sessionStorage.getItem(SS_TURNS_ALL) || "6") || 6,
     turnsCustom: Number(sessionStorage.getItem(SS_TURNS_CUSTOM) || "4") || 4,
     hiddenAll: sessionStorage.getItem(SS_HIDDEN_ALL) || "",
     hiddenCustom: loadJson(SS_HIDDEN_CUSTOM, {}),
@@ -494,7 +494,7 @@
       p.classList.toggle("on", Number(p.dataset.turns) === state.turnsAll);
     });
     var tLabel = state.turnsAll >= 900 ? "무제한(결론 나거나 중단할 때까지)" : (state.turnsAll + "턴 동안");
-    $("#modeHintAll").textContent = "메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 " + tLabel + " 4자 자동 회의를 진행합니다.";
+    $("#modeHintAll").textContent = "👑 피클 총괄 비서가 업무를 나눠 각 AI에게 지시하고 " + tLabel + " 협업·취합합니다.";
   }
 
   function updateModeUICustom() {
@@ -567,7 +567,7 @@
       $("#roomAllInput").value = "";
       await api("/api/muse-chat/send", {
         method: "POST",
-        body: JSON.stringify({ message: msg, source: "agent-room", meeting_turns: state.turnsAll, participants: "all5", room_id: "all" })
+        body: JSON.stringify({ message: msg, source: "pickle", meeting_turns: state.turnsAll, participants: "all5", room_id: "all" })
       });
       syncFeed();
     });
