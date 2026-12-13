@@ -12,7 +12,7 @@
   var state = {
     tab: "office",
     officeTarget: "all",
-    mode: sessionStorage.getItem(SS_MODE) || "single",
+    mode: "meeting",
     turns: Number(sessionStorage.getItem(SS_TURNS) || "4") || 4,
     hiddenBefore: sessionStorage.getItem(SS_HIDDEN) || "",
     openMeetings: {},
@@ -337,20 +337,19 @@
   }
 
   function updateModeUI() {
-    sessionStorage.setItem(SS_MODE, state.mode);
+    state.mode = "meeting";
+    sessionStorage.setItem(SS_MODE, "meeting");
     sessionStorage.setItem(SS_TURNS, String(state.turns));
     document.querySelectorAll("#modeSeg .seg-btn").forEach(function (b) {
-      b.classList.toggle("on", b.dataset.mode === state.mode);
+      b.classList.toggle("on", b.dataset.mode === "meeting");
     });
-    $("#turnPills").classList.toggle("hidden", state.mode !== "meeting");
+    $("#turnPills").classList.remove("hidden");
     document.querySelectorAll("#turnPills .pill").forEach(function (p) {
       p.classList.toggle("on", Number(p.dataset.turns) === state.turns);
     });
     var tLabel = state.turns >= 900 ? "무제한(결론 나거나 중단할 때까지)" : (state.turns + "턴 동안");
     $("#modeHint").textContent =
-      state.mode === "meeting"
-        ? "메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 " + tLabel + " 4자 자동 회의를 진행합니다."
-        : "메타 뮤즈에게 1회 질문을 보냅니다.";
+      "메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 " + tLabel + " 4자 자동 회의를 진행합니다.";
   }
 
   function bindEvents() {
@@ -394,10 +393,9 @@
       var msg = $("#roomInput").value.trim();
       if (!msg) return;
       $("#roomInput").value = "";
-      var turns = state.mode === "meeting" ? state.turns : 1;
       await api("/api/muse-chat/send", {
         method: "POST",
-        body: JSON.stringify({ message: msg, source: "agent-room", meeting_turns: turns })
+        body: JSON.stringify({ message: msg, source: "agent-room", meeting_turns: state.turns })
       });
       syncFeed();
     });

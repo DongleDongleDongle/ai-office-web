@@ -114,10 +114,9 @@
         <div class="chat-composer">
           <div class="mode-row">
             <div class="seg" id="modeSeg">
-              <button type="button" class="seg-btn on" data-mode="single">💬 1회 질문</button>
-              <button type="button" class="seg-btn" data-mode="meeting">🤝 자동 회의</button>
+              <button type="button" class="seg-btn on" data-mode="meeting">🤝 자동 회의</button>
             </div>
-            <div class="pills hidden" id="turnPills">
+            <div class="pills" id="turnPills">
               <button type="button" class="pill on" data-turns="4">4턴</button>
               <button type="button" class="pill" data-turns="6">6턴</button>
               <button type="button" class="pill" data-turns="8">8턴</button>
@@ -126,7 +125,7 @@
               <button type="button" class="pill" data-turns="999">무제한 ♾️</button>
             </div>
           </div>
-          <div id="modeHint" class="mode-hint">메타 뮤즈에게 1회 질문을 보냅니다.</div>
+          <div id="modeHint" class="mode-hint">메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 4턴 동안 4자 자동 회의를 진행합니다.</div>
           <div class="input-row">
             <textarea id="roomInput" rows="2" placeholder="회의 주제나 메시지를 입력… ('멈춰' 입력 시 회의 중단)"></textarea>
             <button id="roomSendBtn" class="primary-btn" type="button">전송</button>
