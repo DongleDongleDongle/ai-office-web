@@ -232,7 +232,10 @@
         ? '<span class="turn-badge">회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + '</span>'
         : (i.is_broadcast ? '<span class="bcast-badge">📢 공통 지시</span>' : "");
 
-      if ((i.turn_index || 1) === 1) {
+      if (i.is_boss_inject) {
+        turnBadge = '<span class="bcast-badge">⚡ 추가 지시</span>';
+      }
+      if ((i.turn_index || 1) === 1 || i.is_boss_inject) {
         html.push(
           '<div class="msg-row me">' +
           '<div class="avatar me">나</div>' +
@@ -285,6 +288,9 @@
       return inAll && (!state.hiddenAll || (i.created_at || "") > state.hiddenAll);
     });
     renderFeedInto($("#chatFeedAll"), $("#roomAllStatus"), $("#stopAllBtn"), allItems, "5명 전체 협업방 · 준비 완료");
+    var hasPendingAll = allItems.some(function (i) { return i.status === "pending"; });
+    $("#roomAllSendBtn").textContent = hasPendingAll ? "⚡ 추가 지시" : "전송";
+    $("#roomAllInput").placeholder = hasPendingAll ? "진행 중인 회의에 추가 지시·의견 전달…" : "모든 AI 협업방 주제 입력…";
 
     // 선택 협업방: 서버 기록에서 custom: 방 자동 발견
     items.forEach(function (i) {
@@ -565,10 +571,18 @@
       var msg = $("#roomAllInput").value.trim();
       if (!msg) return;
       $("#roomAllInput").value = "";
-      await api("/api/muse-chat/send", {
-        method: "POST",
-        body: JSON.stringify({ message: msg, source: "pickle", meeting_turns: state.turnsAll, participants: "all5", room_id: "all" })
-      });
+      var isInject = $("#roomAllSendBtn").textContent.indexOf("추가 지시") >= 0;
+      if (isInject) {
+        await api("/api/muse-chat/meeting/inject", {
+          method: "POST",
+          body: JSON.stringify({ message: msg, room_id: "all" })
+        });
+      } else {
+        await api("/api/muse-chat/send", {
+          method: "POST",
+          body: JSON.stringify({ message: msg, source: "pickle", meeting_turns: state.turnsAll, participants: "all5", room_id: "all" })
+        });
+      }
       syncFeed();
     });
 
@@ -577,16 +591,24 @@
       if (!msg) return;
       $("#roomCustomInput").value = "";
       var room = currentCustomRoom();
-      await api("/api/muse-chat/send", {
-        method: "POST",
-        body: JSON.stringify({
-          message: msg,
-          source: room.agents[0] || "agent-room",
-          meeting_turns: state.turnsCustom,
-          active_agents: room.agents,
-          room_id: room.id
-        })
-      });
+      var isInject = $("#roomCustomSendBtn").textContent.indexOf("추가 지시") >= 0;
+      if (isInject) {
+        await api("/api/muse-chat/meeting/inject", {
+          method: "POST",
+          body: JSON.stringify({ message: msg, room_id: room.id })
+        });
+      } else {
+        await api("/api/muse-chat/send", {
+          method: "POST",
+          body: JSON.stringify({
+            message: msg,
+            source: room.agents[0] || "agent-room",
+            meeting_turns: state.turnsCustom,
+            active_agents: room.agents,
+            room_id: room.id
+          })
+        });
+      }
       syncFeed();
     });
 
