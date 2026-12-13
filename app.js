@@ -19,8 +19,26 @@
     "pickle": { cls: "pickle", name: "피클 AI", short: "피클", ico: "🥒", init: "피" },
     "gemini": { cls: "gemini", name: "Gemini", short: "Gemini", ico: "✨", init: "제" },
     "dot": { cls: "dot", name: "ChatGPT Dot", short: "Dot", ico: "⚫", init: "D" },
-    "groq": { cls: "groq", name: "Groq", short: "Groq", ico: "⚡", init: "G" }
+    "groq": { cls: "groq", name: "Groq", short: "Groq", ico: "⚡", init: "G" },
+    "boss": { cls: "boss", name: "사장님", short: "사장님", ico: "👑", init: "사" }
   };
+
+  var TASK_STATUSES = [
+    { id: "todo", label: "대기" },
+    { id: "in_progress", label: "진행 중" },
+    { id: "review", label: "결재 대기" },
+    { id: "done", label: "완료" },
+    { id: "hold", label: "보류" }
+  ];
+  var APPROVAL_LABEL = { approved: "✅ 승인", rejected: "❌ 반려", revision_requested: "✏️ 수정 지시", pending: "⏳ 결재 대기" };
+  var PAYROLL = [
+    { ico: "🥒", name: "피클", cost: "무료" },
+    { ico: "🎧", name: "뮤즈", cost: "무료" },
+    { ico: "✨", name: "Gemini", cost: "무료" },
+    { ico: "⚫", name: "ChatGPT Dot", cost: "무료" },
+    { ico: "⚡", name: "Groq", cost: "무료" }
+  ];
+  var WIKI_MARKERS = ["\n\n[업무 데이터베이스", "\n\n[회사 공통 지식창고"];
 
   function loadJson(key, fallback) {
     try {
@@ -61,7 +79,14 @@
     openMeetings: {},
     archiveQuery: "",
     agents: null,
-    feed: []
+    feed: [],
+    tasks: [],
+    taskCounts: {},
+    approvals: [],
+    pendingApprovals: 0,
+    wiki: {},
+    wikiDirty: false,
+    taskDeleteArm: null
   };
 
   function $(sel) { return document.querySelector(sel); }
@@ -95,9 +120,14 @@
   }
 
   function stripPrefix(text) {
-    return String(text || "")
+    var out = String(text || "")
       .replace(/^\[자동 회의\s+\d+\/(?:\d+|무제한)\]\s*/, "")
       .replace(/^\[공통 지시\]\s*/, "");
+    WIKI_MARKERS.forEach(function (m) {
+      var i = out.indexOf(m);
+      if (i >= 0) out = out.slice(0, i);
+    });
+    return out.trim();
   }
 
   function turnsLabel(n) { return Number(n) >= 900 ? "무제한" : String(n); }
@@ -187,25 +217,236 @@
     });
   }
 
-  function renderOffice(items) {
-    var box = $("#officeList");
-    var singles = items.filter(function (i) { return !i.meeting_id; }).slice().reverse();
-    if (!singles.length) {
-      box.innerHTML = '<div class="sub">아직 보낸 지시가 없어요.</div>';
+  function ownerMeta(id) { return AGENT_META[id] || { cls: "dot", name: id, short: id, ico: "🤖", init: "?" }; }
+
+  function statusLabel(id) {
+    var hit = TASK_STATUSES.filter(function (s) { return s.id === id; })[0];
+    return hit ? hit.label : (id || "대기");
+  }
+
+  function shortTime(iso) {
+    if (!iso) return "";
+    return String(iso).slice(5, 16).replace("T", " ");
+  }
+
+  /* ---------- 첫 화면(사장님 업무): 회사 목표 · 인건비 · 미해결 프로젝트 ---------- */
+  function renderHome() {
+    var goal = (state.wiki && state.wiki.company_goal) || "";
+    $("#goalText").textContent = goal || "회사 목표를 정해 주세요. (수정 버튼)";
+    if (document.activeElement !== $("#goalInput")) $("#goalInput").value = goal;
+
+    $("#payrollList").innerHTML = PAYROLL.map(function (p) {
+      return '<li class="payroll-item"><b>' + p.ico + " " + esc(p.name) + '</b><span>' + esc(p.cost) + "</span></li>";
+    }).join("");
+
+    var order = { todo: 0, in_progress: 1, review: 2, hold: 3, done: 4 };
+    var open = state.tasks.filter(function (t) { return t.status !== "done"; });
+    open.sort(function (a, b) {
+      var d = (order[a.status] || 0) - (order[b.status] || 0);
+      if (d !== 0) return d;
+      return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+    });
+
+    var box = $("#openProjects");
+    if (!open.length) {
+      var summary = (state.wiki && state.wiki.active_projects) || "";
+      box.innerHTML = '<div class="proj-empty">✅ 미해결 프로젝트 없음' +
+        (summary ? "\n\n— 현재 진행 사업 —\n" + esc(summary) : "") + "</div>";
       return;
     }
-    box.innerHTML = singles.map(function (i) {
-      var who = actorMeta(i.source).name;
-      var prefix = i.is_broadcast ? "📢 공통 지시 · " : "";
-      var st = i.status === "done" ? "답변 완료" : "대기 중";
-      return (
-        '<div class="office-card">' +
-        '<div class="office-meta"><span>' + esc(prefix + who) + '</span><span>' + esc(st) + '</span></div>' +
-        '<div class="office-q">' + esc(stripPrefix(i.message)) + '</div>' +
-        (i.reply ? '<div class="office-a">' + esc(i.reply) + '</div>' : '') +
-        '</div>'
-      );
+    box.innerHTML = open.map(function (t) {
+      var m = ownerMeta(t.owner);
+      return '<button type="button" class="open-proj" data-goto-task="' + esc(t.id) + '">' +
+        '<span class="status-chip ' + esc(t.status) + '">' + esc(statusLabel(t.status)) + "</span>" +
+        '<span class="open-proj-main">' +
+        '<span class="open-proj-title">' + esc(t.title) + "</span>" +
+        '<span class="open-proj-meta">' + m.ico + " " + esc(m.short) + " · " + esc(shortTime(t.updated_at)) + "</span>" +
+        "</span></button>";
     }).join("");
+    box.querySelectorAll("[data-goto-task]").forEach(function (btn) {
+      btn.addEventListener("click", function () { switchTab("board"); });
+    });
+  }
+
+  /* ---------- 업무 보드 ---------- */
+  function taskCardHtml(t) {
+    var m = ownerMeta(t.owner);
+    var statusBtns = TASK_STATUSES.map(function (s) {
+      return '<button type="button" class="t-btn' + (t.status === s.id ? " on" : "") + '" data-set="' + s.id +
+        '" data-id="' + esc(t.id) + '">' + s.label + "</button>";
+    }).join("");
+    var ownerOpts = Object.keys(AGENT_META).map(function (k) {
+      return '<option value="' + k + '"' + (t.owner === k ? " selected" : "") + ">" + AGENT_META[k].name + "</option>";
+    }).join("");
+    return '<article class="task-card" data-id="' + esc(t.id) + '">' +
+      '<div class="task-card-top"><span class="owner-chip">' + m.ico + " " + esc(m.short) + '</span>' +
+      '<button type="button" class="task-del" data-del="' + esc(t.id) + '">×</button></div>' +
+      '<div class="task-title">' + esc(t.title) + "</div>" +
+      (t.description ? '<div class="task-desc">' + esc(t.description) + "</div>" : "") +
+      (t.deliverables ? '<div class="task-deliv">📎 ' + esc(t.deliverables) + "</div>" : "") +
+      '<div class="task-status-row">' + statusBtns + "</div>" +
+      '<select class="task-owner-sel" data-owner="' + esc(t.id) + '">' + ownerOpts + "</select>" +
+      '<div class="task-time">수정 ' + esc(shortTime(t.updated_at)) + "</div>" +
+      "</article>";
+  }
+
+  function renderBoard() {
+    var counts = state.taskCounts || {};
+    $("#boardSummary").textContent = TASK_STATUSES.map(function (s) {
+      return s.label + " " + (counts[s.id] || 0);
+    }).join(" · ");
+
+    var cols = $("#boardCols");
+    cols.innerHTML = TASK_STATUSES.map(function (s) {
+      var list = state.tasks.filter(function (t) { return t.status === s.id; });
+      var cards = list.length
+        ? list.map(taskCardHtml).join("")
+        : '<div class="board-empty">비어 있음</div>';
+      return '<div class="board-col" data-status="' + s.id + '">' +
+        '<div class="board-col-head"><span>' + s.label + '</span><span class="cnt">' + list.length + "</span></div>" +
+        '<div class="board-col-list">' + cards + "</div></div>";
+    }).join("");
+
+    cols.querySelectorAll(".t-btn[data-set]").forEach(function (btn) {
+      btn.addEventListener("click", function () { patchTask(btn.dataset.id, { status: btn.dataset.set }); });
+    });
+    cols.querySelectorAll(".task-owner-sel").forEach(function (sel) {
+      sel.addEventListener("change", function () { patchTask(sel.dataset.owner, { owner: sel.value }); });
+    });
+    cols.querySelectorAll(".task-del").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var id = btn.dataset.del;
+        if (state.taskDeleteArm !== id) {
+          state.taskDeleteArm = id;
+          btn.classList.add("confirm");
+          btn.textContent = "삭제?";
+          setTimeout(function () {
+            if (state.taskDeleteArm === id) {
+              state.taskDeleteArm = null;
+              btn.classList.remove("confirm");
+              btn.textContent = "×";
+            }
+          }, 3000);
+          return;
+        }
+        state.taskDeleteArm = null;
+        await api("/api/office/tasks/" + encodeURIComponent(id), { method: "DELETE" });
+        await syncFeed();
+      });
+    });
+  }
+
+  async function patchTask(id, patch) {
+    try {
+      await api("/api/office/tasks/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(patch) });
+      await syncFeed();
+    } catch (err) { /* next sync will restore the real state */ }
+  }
+
+  /* ---------- 결재함 ---------- */
+  function approvalCardHtml(a, canDecide) {
+    var chips = '<span class="status-chip ' + esc(a.status) + '">' + esc(APPROVAL_LABEL[a.status] || a.status) + "</span>";
+    var linked = a.task_id ? "<span>연결 업무 " + esc(a.task_id) + "</span>" : "";
+    var meta = '<div class="inbox-meta"><span>기안 ' + esc(a.proposer || "피클") + "</span>" + linked +
+      "<span>" + esc(shortTime(a.created_at)) + "</span>" +
+      (a.decided_at ? "<span>결재 " + esc(shortTime(a.decided_at)) + "</span>" : "") + "</div>";
+    var actions = "";
+    if (canDecide) {
+      actions = '<textarea class="inbox-comment" rows="2" data-comment="' + esc(a.id) + '" placeholder="코멘트(선택) — 수정 지시·반려 사유"></textarea>' +
+        '<div class="inbox-actions">' +
+        '<button type="button" class="decide-btn approve" data-decide="approved" data-id="' + esc(a.id) + '">✅ 승인</button>' +
+        '<button type="button" class="decide-btn revise" data-decide="revision_requested" data-id="' + esc(a.id) + '">✏️ 수정 지시</button>' +
+        '<button type="button" class="decide-btn reject" data-decide="rejected" data-id="' + esc(a.id) + '">❌ 반려</button>' +
+        "</div>";
+    } else if (a.boss_comment) {
+      actions = '<div class="inbox-artifacts">사장님 코멘트: ' + esc(a.boss_comment) + "</div>";
+    }
+    return '<article class="inbox-card' + (canDecide ? " pending" : "") + '" data-appr="' + esc(a.id) + '">' +
+      '<div class="inbox-head"><span class="inbox-title">' + esc(a.title) + "</span>" + chips + "</div>" +
+      meta +
+      (a.summary ? '<div class="inbox-summary">' + esc(a.summary) + "</div>" : "") +
+      (a.artifacts ? '<div class="inbox-artifacts">' + esc(a.artifacts) + "</div>" : "") +
+      actions +
+      "</article>";
+  }
+
+  function renderInbox() {
+    var pending = state.approvals.filter(function (a) { return a.status === "pending"; });
+    $("#inboxSummary").textContent = pending.length ? "결재 대기 " + pending.length + "건" : "대기 중인 결재 없음";
+    var badge = $("#inboxBadge");
+    if (pending.length) {
+      badge.textContent = String(pending.length);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+
+    var box = $("#inboxPending");
+    box.innerHTML = pending.length ? pending.map(function (a) { return approvalCardHtml(a, true); }).join("") : '<div class="proj-empty">새로 올라온 결재가 없습니다.</div>';
+    var history = state.approvals.filter(function (a) { return a.status !== "pending"; }).slice().reverse();
+    var hbox = $("#inboxHistory");
+    hbox.innerHTML = history.length ? history.map(function (a) { return approvalCardHtml(a, false); }).join("") : '<div class="proj-empty">처리 이력이 없습니다.</div>';
+
+    [box, hbox].forEach(function (root) {
+      root.querySelectorAll(".decide-btn[data-decide]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var id = btn.dataset.id;
+          var ta = root.querySelector('[data-comment="' + id + '"]');
+          var comment = ta ? ta.value.trim() : "";
+          btn.disabled = true;
+          try {
+            await api("/api/office/approvals/" + encodeURIComponent(id) + "/decide", {
+              method: "POST",
+              body: JSON.stringify({ decision: btn.dataset.decide, comment: comment })
+            });
+            await syncFeed();
+          } catch (err) {
+            btn.disabled = false;
+            await syncFeed();
+          }
+        });
+      });
+    });
+  }
+
+  /* ---------- 업무 데이터베이스 ---------- */
+  var WIKI_FIELDS = [
+    ["wikiGoal", "company_goal"],
+    ["wikiBylaws", "company_bylaws"],
+    ["wikiActive", "active_projects"],
+    ["wikiLessons", "lessons_learned"],
+    ["wikiRules", "rules_and_limits"],
+    ["wikiNotes", "free_notes"]
+  ];
+
+  function renderWiki() {
+    $("#wikiUpdated").textContent = state.wiki && state.wiki.updated_at
+      ? "최근 저장 " + fmtTime(state.wiki.updated_at)
+      : "업무 데이터베이스";
+    if (state.wikiDirty) return;
+    WIKI_FIELDS.forEach(function (pair) {
+      var el = $("#" + pair[0]);
+      if (el && document.activeElement !== el) el.value = (state.wiki && state.wiki[pair[1]]) || "";
+    });
+  }
+
+  async function saveWiki() {
+    var payload = {};
+    WIKI_FIELDS.forEach(function (pair) {
+      var el = $("#" + pair[0]);
+      if (el) payload[pair[1]] = el.value;
+    });
+    var btn = $("#wikiSaveBtn");
+    try {
+      await api("/api/office/wiki", { method: "POST", body: JSON.stringify(payload) });
+      state.wikiDirty = false;
+      btn.textContent = "저장됨 ✓";
+      setTimeout(function () { btn.textContent = "저장"; }, 1500);
+      await syncFeed();
+    } catch (err) {
+      btn.textContent = "저장 실패";
+      setTimeout(function () { btn.textContent = "저장"; }, 1800);
+    }
   }
 
   function renderFeedInto(box, statusEl, stopBtn, list, activeNote) {
@@ -425,7 +666,9 @@
         '<div class="arc-head"><div class="arc-title-row"><span class="arc-title">' + esc(g.title) + '</span><span class="turn-badge">' + esc(badge) + '</span></div>' +
         '<div class="arc-meta"><span>' + esc(fmtTime(g.created_at)) + '</span><span>' + (isOpen ? '접기 ▲' : '펼쳐보기 ▼') + '</span></div></div>' +
         '<div class="arc-body">' + turnsHtml +
-        '<div class="arc-actions"><button type="button" class="ghost-btn arc-copy" data-key="' + esc(g.key) + '">📋 복사</button><button type="button" class="ghost-btn arc-dl" data-key="' + esc(g.key) + '">⬇️ .md 저장</button></div>' +
+        '<div class="arc-actions"><button type="button" class="ghost-btn arc-task" data-key="' + esc(g.key) + '">📋 업무 보드로</button>' +
+        '<button type="button" class="ghost-btn arc-approval" data-key="' + esc(g.key) + '">✍️ 결재 기안</button>' +
+        '<button type="button" class="ghost-btn arc-copy" data-key="' + esc(g.key) + '">📋 복사</button><button type="button" class="ghost-btn arc-dl" data-key="' + esc(g.key) + '">⬇️ .md 저장</button></div>' +
         '</div></div>'
       );
     }).join("");
@@ -435,6 +678,59 @@
         var k = head.parentElement.dataset.key;
         state.openMeetings[k] = !state.openMeetings[k];
         renderArchive(state.feed);
+      });
+    });
+
+    box.querySelectorAll(".arc-task").forEach(function (btn) {
+      btn.addEventListener("click", async function (e) {
+        e.stopPropagation();
+        var g = groupsMap[btn.dataset.key];
+        if (!g) return;
+        var last = g.turns[g.turns.length - 1] || {};
+        btn.disabled = true;
+        try {
+          await api("/api/office/tasks", {
+            method: "POST",
+            body: JSON.stringify({
+              title: String(g.title || "회의 후속 업무").slice(0, 120),
+              description: String(last.reply || "").slice(0, 2000),
+              owner: "pickle",
+              status: "todo",
+              meeting_id: g.isMeeting ? g.key : null
+            })
+          });
+          btn.textContent = "✅ 보드에 등록됨";
+          await syncFeed();
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "📋 업무 보드로";
+        }
+      });
+    });
+
+    box.querySelectorAll(".arc-approval").forEach(function (btn) {
+      btn.addEventListener("click", async function (e) {
+        e.stopPropagation();
+        var g = groupsMap[btn.dataset.key];
+        if (!g) return;
+        var last = g.turns[g.turns.length - 1] || {};
+        btn.disabled = true;
+        try {
+          await api("/api/office/approvals", {
+            method: "POST",
+            body: JSON.stringify({
+              title: String(g.title || "회의 안건").slice(0, 120) + " 실행 승인",
+              summary: String(last.reply || "").slice(0, 2000),
+              proposer: "pickle",
+              meeting_id: g.isMeeting ? g.key : null
+            })
+          });
+          btn.textContent = "✅ 결재함에 올림";
+          await syncFeed();
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "✍️ 결재 기안";
+        }
       });
     });
 
@@ -470,8 +766,16 @@
       var data = await api("/api/agent-chat/feed");
       state.feed = data.items || [];
       state.agents = data.agents || null;
+      state.tasks = data.tasks || [];
+      state.taskCounts = data.task_counts || {};
+      state.approvals = data.approvals || [];
+      state.pendingApprovals = data.pending_approvals || 0;
+      if (data.wiki) state.wiki = data.wiki;
       renderAgentsStatus(state.agents, data.server_time);
-      renderOffice(state.feed);
+      renderHome();
+      renderBoard();
+      renderInbox();
+      renderWiki();
       renderRooms(state.feed);
       renderArchive(state.feed);
 
@@ -649,6 +953,86 @@
       state.archiveQuery = e.target.value;
       renderArchive(state.feed);
     });
+
+    // ---- 첫 화면 카드 ----
+    $("#goBoardBtn").addEventListener("click", function () { switchTab("board"); });
+    $("#goalEditBtn").addEventListener("click", function () {
+      $("#goalEditor").classList.remove("hidden");
+      $("#goalInput").value = (state.wiki && state.wiki.company_goal) || "";
+      $("#goalInput").focus();
+    });
+    $("#goalCancelBtn").addEventListener("click", function () { $("#goalEditor").classList.add("hidden"); });
+    $("#goalSaveBtn").addEventListener("click", async function () {
+      var val = $("#goalInput").value.trim();
+      try {
+        await api("/api/office/wiki", { method: "POST", body: JSON.stringify({ company_goal: val }) });
+        $("#goalEditor").classList.add("hidden");
+        await syncFeed();
+      } catch (err) {}
+    });
+
+    // ---- 업무 보드 ----
+    $("#newTaskBtn").addEventListener("click", function () { $("#taskForm").classList.toggle("hidden"); });
+    $("#ntCancel").addEventListener("click", function () { $("#taskForm").classList.add("hidden"); });
+    $("#ntSave").addEventListener("click", async function () {
+      var title = $("#ntTitle").value.trim();
+      if (!title) return;
+      try {
+        await api("/api/office/tasks", {
+          method: "POST",
+          body: JSON.stringify({
+            title: title,
+            description: $("#ntDesc").value.trim(),
+            deliverables: $("#ntDeliverables").value.trim(),
+            owner: $("#ntOwner").value,
+            status: $("#ntStatus").value
+          })
+        });
+        $("#ntTitle").value = "";
+        $("#ntDesc").value = "";
+        $("#ntDeliverables").value = "";
+        $("#taskForm").classList.add("hidden");
+        await syncFeed();
+      } catch (err) {}
+    });
+
+    // ---- 결재함 ----
+    $("#newApprovalBtn").addEventListener("click", function () {
+      $("#approvalForm").classList.toggle("hidden");
+      var sel = $("#apTask");
+      sel.innerHTML = '<option value="">연결 업무 없음</option>' + state.tasks.map(function (t) {
+        return '<option value="' + esc(t.id) + '">' + esc(t.title) + "</option>";
+      }).join("");
+    });
+    $("#apCancel").addEventListener("click", function () { $("#approvalForm").classList.add("hidden"); });
+    $("#apSave").addEventListener("click", async function () {
+      var title = $("#apTitle").value.trim();
+      if (!title) return;
+      try {
+        await api("/api/office/approvals", {
+          method: "POST",
+          body: JSON.stringify({
+            title: title,
+            summary: $("#apSummary").value.trim(),
+            artifacts: $("#apArtifacts").value.trim(),
+            proposer: $("#apProposer").value,
+            task_id: $("#apTask").value || null
+          })
+        });
+        $("#apTitle").value = "";
+        $("#apSummary").value = "";
+        $("#apArtifacts").value = "";
+        $("#approvalForm").classList.add("hidden");
+        await syncFeed();
+      } catch (err) {}
+    });
+
+    // ---- 업무 데이터베이스 ----
+    WIKI_FIELDS.forEach(function (pair) {
+      var el = $("#" + pair[0]);
+      if (el) el.addEventListener("input", function () { state.wikiDirty = true; });
+    });
+    $("#wikiSaveBtn").addEventListener("click", saveWiki);
   }
 
   function enterMain(email) {

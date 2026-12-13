@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>준's AI 사무실 · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-5" />
+  <link rel="stylesheet" href="style.css?v=20261213-6" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -23,6 +23,7 @@
 
     <!-- 메인 화면 -->
     <section id="mainView" class="main-view hidden">
+      <div class="chrome">
       <header class="topbar">
         <div class="topbar-l">
           <strong>준's AI 사무실</strong>
@@ -34,12 +35,16 @@
         </div>
       </header>
 
-      <nav class="tabs tabs-4" role="tablist">
+      <nav class="tabs tabs-many" role="tablist">
         <button class="tab on" data-tab="office" type="button">사장님 업무</button>
+        <button class="tab" data-tab="board" type="button">업무 보드</button>
+        <button class="tab" data-tab="inbox" type="button">결재함<span id="inboxBadge" class="tab-badge hidden">0</span></button>
         <button class="tab" data-tab="room-all" type="button">모든 AI 협업방</button>
         <button class="tab" data-tab="room-custom" type="button">선택 협업방</button>
         <button class="tab" data-tab="archive" type="button">회의록</button>
+        <button class="tab" data-tab="database" type="button">업무 데이터베이스</button>
       </nav>
+      </div>
 
       <!-- 탭 1: 사장님 업무 -->
       <div id="tab-office" class="tab-panel on">
@@ -137,11 +142,106 @@
             <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>
           </div>
         </div>
-        <div class="sec-head">
-          <span>최근 지시 및 답변</span>
-          <span id="officeSync" class="sync-note">25초마다 동기화</span>
+        <div class="home-stack">
+          <section class="home-card goal-card">
+            <div class="home-head">
+              <span class="home-title">🎯 회사 목표</span>
+              <button id="goalEditBtn" class="ghost-btn" type="button">수정</button>
+            </div>
+            <p id="goalText" class="goal-text"></p>
+            <div id="goalEditor" class="hidden">
+              <textarea id="goalInput" rows="2" placeholder="회사 목표를 입력하세요"></textarea>
+              <div class="row-end gap-6">
+                <button id="goalCancelBtn" class="ghost-btn" type="button">취소</button>
+                <button id="goalSaveBtn" class="primary-btn" type="button">저장</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="home-card">
+            <div class="home-head">
+              <span class="home-title">💰 AI 직원 인건비 현황</span>
+              <span class="payroll-total">월 0원</span>
+            </div>
+            <ul id="payrollList" class="payroll-list"></ul>
+            <p class="payroll-note">전 직원 무료 플랜 · 고정 인건비 0원</p>
+          </section>
+
+          <section class="home-card">
+            <div class="home-head">
+              <span class="home-title">🚧 미해결 프로젝트</span>
+              <button id="goBoardBtn" class="ghost-btn" type="button">업무 보드 →</button>
+            </div>
+            <div id="openProjects" class="open-projects"></div>
+          </section>
         </div>
-        <div id="officeList" class="office-list"></div>
+      </div>
+
+      <!-- 탭: 업무 보드 -->
+      <div id="tab-board" class="tab-panel">
+        <div class="board-top">
+          <div id="boardSummary" class="board-summary"></div>
+          <button id="newTaskBtn" class="primary-btn" type="button">+ 새 업무 등록</button>
+        </div>
+        <div id="taskForm" class="task-form hidden">
+          <input id="ntTitle" type="text" placeholder="업무 제목" />
+          <textarea id="ntDesc" rows="2" placeholder="설명 (선택)"></textarea>
+          <input id="ntDeliverables" type="text" placeholder="결과물 (링크·경로·설명)" />
+          <div class="task-form-row">
+            <select id="ntOwner">
+              <option value="pickle">🥒 피클 AI</option>
+              <option value="agent-room">🎧 메타 뮤즈</option>
+              <option value="gemini">✨ Gemini</option>
+              <option value="dot">⚫ ChatGPT Dot</option>
+              <option value="groq">⚡ Groq</option>
+              <option value="boss">👑 사장님</option>
+            </select>
+            <select id="ntStatus">
+              <option value="todo">대기</option>
+              <option value="in_progress">진행 중</option>
+              <option value="review">결재 대기</option>
+              <option value="done">완료</option>
+              <option value="hold">보류</option>
+            </select>
+          </div>
+          <div class="row-end gap-6">
+            <button id="ntCancel" class="ghost-btn" type="button">취소</button>
+            <button id="ntSave" class="primary-btn" type="button">등록</button>
+          </div>
+        </div>
+        <div id="boardCols" class="board-cols"></div>
+      </div>
+
+      <!-- 탭: 결재함 -->
+      <div id="tab-inbox" class="tab-panel">
+        <div class="board-top">
+          <div id="inboxSummary" class="board-summary"></div>
+          <button id="newApprovalBtn" class="ghost-btn" type="button">+ 결재 기안</button>
+        </div>
+        <div id="approvalForm" class="task-form hidden">
+          <input id="apTitle" type="text" placeholder="결재 제목" />
+          <textarea id="apSummary" rows="2" placeholder="요약 (무엇을, 왜 하는지)"></textarea>
+          <input id="apArtifacts" type="text" placeholder="시안 · 링크 · 예상비용" />
+          <div class="task-form-row">
+            <select id="apProposer">
+              <option value="pickle">🥒 피클 AI</option>
+              <option value="agent-room">🎧 메타 뮤즈</option>
+              <option value="gemini">✨ Gemini</option>
+              <option value="dot">⚫ ChatGPT Dot</option>
+              <option value="groq">⚡ Groq</option>
+            </select>
+            <select id="apTask">
+              <option value="">연결 업무 없음</option>
+            </select>
+          </div>
+          <div class="row-end gap-6">
+            <button id="apCancel" class="ghost-btn" type="button">취소</button>
+            <button id="apSave" class="primary-btn" type="button">기안 올리기</button>
+          </div>
+        </div>
+        <div id="inboxPending" class="inbox-list"></div>
+        <div class="sec-label">처리 완료 이력</div>
+        <div id="inboxHistory" class="inbox-list"></div>
       </div>
 
       <!-- 탭 2: 모든 AI 협업방 -->
@@ -214,8 +314,30 @@
         </div>
         <div id="archiveList" class="archive-list"></div>
       </div>
+      <!-- 탭: 업무 데이터베이스 -->
+      <div id="tab-database" class="tab-panel">
+        <div class="board-top">
+          <div id="wikiUpdated" class="board-summary"></div>
+          <button id="wikiSaveBtn" class="primary-btn" type="button">저장</button>
+        </div>
+        <div class="wiki-body">
+          <label class="wiki-label" for="wikiGoal">🎯 회사 목표</label>
+          <textarea id="wikiGoal" class="wiki-ta" rows="2"></textarea>
+          <label class="wiki-label" for="wikiBylaws">📜 회사 사규</label>
+          <textarea id="wikiBylaws" class="wiki-ta" rows="10"></textarea>
+          <label class="wiki-label" for="wikiActive">📌 현재 진행 사업</label>
+          <textarea id="wikiActive" class="wiki-ta" rows="5"></textarea>
+          <label class="wiki-label" for="wikiLessons">🧠 실패·보류 교훈</label>
+          <textarea id="wikiLessons" class="wiki-ta" rows="4"></textarea>
+          <label class="wiki-label" for="wikiRules">⚖️ 회사 절대 규칙</label>
+          <textarea id="wikiRules" class="wiki-ta" rows="4"></textarea>
+          <label class="wiki-label" for="wikiNotes">📝 기타 메모</label>
+          <textarea id="wikiNotes" class="wiki-ta" rows="3"></textarea>
+          <p class="wiki-note">저장한 내용은 모든 AI 회의 턴에 사규·지식·최근 회의 결론과 함께 자동 주입됩니다.</p>
+        </div>
+      </div>
     </section>
   </div>
-  <script src="app.js?v=20261213-7"></script>
+  <script src="app.js?v=20261213-8"></script>
 </body>
 </html>
