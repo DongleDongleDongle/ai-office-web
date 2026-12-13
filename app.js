@@ -1169,9 +1169,9 @@
     var cu = $("#cleanCustomBtn");
     var cs = $("#restoreCustomBtn");
     if (ca) { ca.classList.toggle("on", allOn); ca.title = allOn ? "지금 대화까지 다시 정리" : "현재까지 대화를 숨깁니다"; }
-    if (ra) ra.classList.toggle("hidden", !allOn);
+    if (ra) { ra.disabled = !allOn; ra.style.opacity = allOn ? "1" : ".45"; }
     if (cu) { cu.classList.toggle("on", customOn); cu.title = customOn ? "지금 대화까지 다시 정리" : "현재까지 대화를 숨깁니다"; }
-    if (cs) cs.classList.toggle("hidden", !customOn);
+    if (cs) { cs.disabled = !customOn; cs.style.opacity = customOn ? "1" : ".45"; }
   }
 
   function renderRooms(items) {
