@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>준's AI 사무실 · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-11" />
+  <link rel="stylesheet" href="style.css?v=20261213-12" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -49,6 +49,7 @@
       <!-- 탭 1: 사장님 업무 -->
       <div id="tab-office" class="tab-panel on">
         <div class="home-stack">
+          <div class="home-col home-col-l">
           <section class="home-card goal-card">
             <div class="home-head">
               <span class="home-title">🎯 회사 목표</span>
@@ -98,26 +99,16 @@
             </div>
             <div id="briefBody" class="brief-body"></div>
           </section>
+          </div>
 
-          <section class="home-card">
+          <div class="home-col home-col-r">
+          <!-- 직원 출근현황 · KPI · 평가 (PC에서는 오른쪽 열 상단) -->
+          <section class="home-card staff-card">
             <div class="home-head">
-              <span class="home-title">💰 AI 직원 인건비 현황</span>
-              <span class="payroll-total">월 $20 (Plus 구독)</span>
+              <span class="home-title">🏢 직원 출근현황 · KPI</span>
+              <span id="allCountPill2" class="payroll-total">4명 활성</span>
             </div>
-            <ul id="payrollList" class="payroll-list"></ul>
-            <p class="payroll-note">ChatGPT Dot은 Plus 구독(월 $20) · 나머지 AI는 무료 플랜 · 고정 인건비 합계 월 $20</p>
-          </section>
-
-          <section class="home-card">
-            <div class="home-head">
-              <span class="home-title">🚧 미해결 프로젝트</span>
-              <button id="goBoardBtn" class="ghost-btn" type="button">업무 보드 →</button>
-            </div>
-            <div id="openProjects" class="open-projects"></div>
-          </section>
-        </div>
-        <div class="compose-box">
-          <div class="agent-cards agent-cards-2" id="targetCards">
+            <div class="agent-cards agent-cards-2" id="targetCards">
             <div class="agent-card on" data-target="all" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">📢</span>
@@ -217,8 +208,30 @@
                 <span class="soon-badge">준비중</span>
               </div>
             </div>
-          </div>
+            </div>
+          </section>
 
+          <section class="home-card payroll-card">
+            <div class="home-head">
+              <span class="home-title">💰 AI 직원 인건비 현황</span>
+              <span class="payroll-total">월 $20 (Plus 구독)</span>
+            </div>
+            <ul id="payrollList" class="payroll-list"></ul>
+            <p class="payroll-note">ChatGPT Dot은 Plus 구독(월 $20) · 나머지 AI는 무료 플랜 · 고정 인건비 합계 월 $20</p>
+          </section>
+
+          <section class="home-card projects-card">
+            <div class="home-head">
+              <span class="home-title">🚧 미해결 프로젝트</span>
+              <button id="goBoardBtn" class="ghost-btn" type="button">업무 보드 →</button>
+            </div>
+            <div id="openProjects" class="open-projects"></div>
+          </section>
+          </div>
+        </div>
+
+        <div class="compose-box">
+          <div class="home-head compose-head"><span class="home-title">📝 AI에게 지시하기</span></div>
           <div class="active-bar">
             <span id="activeSummary" class="active-summary">활성 AI: 메타 뮤즈 · 피클 AI · Gemini · ChatGPT Dot · Groq</span>
             <button id="openCustomRoomBtn" class="mini-link-btn" type="button">선택 협업방 열기 →</button>
@@ -376,20 +389,36 @@
           <button id="wikiSaveBtn" class="primary-btn" type="button">저장</button>
         </div>
         <div class="wiki-body">
-          <label class="wiki-label" for="wikiGoal">🎯 회사 목표</label>
-          <textarea id="wikiGoal" class="wiki-ta" rows="2"></textarea>
-          <label class="wiki-label" for="wikiGoalKrw">💰 이번 달 수익 목표(원)</label>
-          <input id="wikiGoalKrw" class="wiki-ta" type="number" inputmode="numeric" min="0" step="10000" placeholder="1000000" />
-          <label class="wiki-label" for="wikiBylaws">📜 회사 사규</label>
-          <textarea id="wikiBylaws" class="wiki-ta" rows="10"></textarea>
-          <label class="wiki-label" for="wikiActive">📌 현재 진행 사업</label>
-          <textarea id="wikiActive" class="wiki-ta" rows="5"></textarea>
-          <label class="wiki-label" for="wikiLessons">🧠 실패·보류 교훈</label>
-          <textarea id="wikiLessons" class="wiki-ta" rows="4"></textarea>
-          <label class="wiki-label" for="wikiRules">⚖️ 회사 절대 규칙</label>
-          <textarea id="wikiRules" class="wiki-ta" rows="4"></textarea>
-          <label class="wiki-label" for="wikiNotes">📝 기타 메모</label>
-          <textarea id="wikiNotes" class="wiki-ta" rows="3"></textarea>
+          <div class="wiki-grid">
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiGoal">🎯 회사 목표</label>
+            <textarea id="wikiGoal" class="wiki-ta" rows="2"></textarea>
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiGoalKrw">💰 이번 달 수익 목표(원)</label>
+            <input id="wikiGoalKrw" class="wiki-ta" type="number" inputmode="numeric" min="0" step="10000" placeholder="1000000" />
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiBylaws">📜 회사 사규</label>
+            <textarea id="wikiBylaws" class="wiki-ta" rows="10"></textarea>
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiActive">📌 현재 진행 사업</label>
+            <textarea id="wikiActive" class="wiki-ta" rows="5"></textarea>
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiLessons">🧠 실패·보류 교훈</label>
+            <textarea id="wikiLessons" class="wiki-ta" rows="4"></textarea>
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiRules">⚖️ 회사 절대 규칙</label>
+            <textarea id="wikiRules" class="wiki-ta" rows="4"></textarea>
+          </div>
+          <div class="wiki-field">
+            <label class="wiki-label" for="wikiNotes">📝 기타 메모</label>
+            <textarea id="wikiNotes" class="wiki-ta" rows="3"></textarea>
+          </div>
+          </div>
           <p class="wiki-note">저장한 내용은 모든 AI 회의 턴에 사규·지식·최근 회의 결론과 함께 자동 주입됩니다.</p>
         </div>
       </div>

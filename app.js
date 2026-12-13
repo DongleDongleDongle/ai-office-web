@@ -207,6 +207,8 @@
       }
     });
     $("#allCountPill").textContent = state.activeAgents.length + "명 활성";
+    var pill2 = $("#allCountPill2");
+    if (pill2) pill2.textContent = state.activeAgents.length + "명 활성";
     $("#activeSummary").textContent = "활성 AI (" + state.activeAgents.length + "): " + makeRoomLabel(state.activeAgents);
     updateTargetHint();
   }

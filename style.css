@@ -30,7 +30,7 @@ html, body {
 #app { max-width: 540px; min-height: 100dvh; margin: 0 auto; background: var(--card); display: flex; flex-direction: column; }
 
 .login-view { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.login-card { width: 100%; border: 1px solid var(--line); border-radius: 16px; padding: 28px 20px; text-align: center; background: #fff; }
+.login-card { width: 100%; max-width: 560px; margin: 0 auto; border: 1px solid var(--line); border-radius: 16px; padding: 28px 20px; text-align: center; background: #fff; }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--accent); background: #eef4ff; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
 .login-card h1 { font-size: 20px; margin: 0 0 8px; }
 .sub { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
@@ -189,9 +189,9 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .open-projects { display: flex; flex-direction: column; gap: 6px; }
 .open-proj { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: #fafbfc; border-radius: 10px; padding: 8px 9px; cursor: pointer; }
 .open-proj:hover { background: #f4f6f8; }
-.open-proj-main { min-width: 0; flex: 1; }
-.open-proj-title { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.open-proj-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.open-proj-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.open-proj-title { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-proj-meta { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .proj-empty { font-size: 12px; color: var(--muted); background: #f8f9fa; border-radius: 9px; padding: 9px 10px; white-space: pre-wrap; }
 
 /* ===== 업무 보드 ===== */
@@ -340,3 +340,137 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .pay-grade { font-size: 10.5px !important; font-weight: 700 !important; color: var(--muted) !important; white-space: nowrap; }
 .pay-cost { font-size: 11px !important; font-weight: 700 !important; color: #0ca678 !important; white-space: nowrap; }
 .pay-cost.paid { color: #b35c00 !important; }
+
+/* ==========================================================================
+   PC(넓은 화면) 반응형 — 모바일(≤959px)은 위의 1열 레이아웃 그대로 유지
+   ========================================================================== */
+/* 사장님 업무 열 묶음 — 모바일에서는 묶음을 풀어 기존 1열 순서 유지 */
+.home-col { display: contents; }
+@media (max-width: 959px) {
+  #tab-office .goal-card { order: 1; }
+  #tab-office .revenue-card { order: 2; }
+  #tab-office .briefing-card { order: 3; }
+  #tab-office .payroll-card { order: 4; }
+  #tab-office .projects-card { order: 5; }
+  #tab-office .staff-card { order: 6; }
+}
+
+/* 공용: 업무 데이터베이스 입력 묶음 (모바일은 세로 1열) */
+.wiki-grid { display: flex; flex-direction: column; gap: 6px; }
+.wiki-field { display: flex; flex-direction: column; }
+.compose-head { margin-bottom: 2px; }
+
+@media (min-width: 960px) {
+  #app {
+    max-width: 1280px;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    box-shadow: 0 0 34px -22px rgba(0, 0, 0, .45);
+  }
+
+  /* 상단 고정 헤더 · 탭 바: 넓은 폭에 맞춰 정렬 */
+  .topbar { padding: 14px 22px; }
+  .chrome .tabs.tabs-many { overflow-x: visible; gap: 4px; padding: 0 14px; }
+  .tab { flex: 0 1 auto; padding: 12px 16px; font-size: 13px; }
+
+  /* ── 사장님 업무: 2열 대시보드 ─────────────────────────────
+     왼쪽 열: 지시 입력 → 회사 목표 → 수익 트래커 → 모닝 브리핑
+     오른쪽 열: 직원 출근현황/KPI → 인건비 → 미해결 프로젝트
+     각 열은 독립 flex 컬럼이라 서로 높이에 끌려 빈 공간이 생기지 않는다. */
+  #tab-office.on {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 12px;
+    align-items: start;
+    align-content: start;
+    padding: 12px 18px 26px;
+  }
+  #tab-office .home-stack { display: contents; }
+  #tab-office .home-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  #tab-office .compose-box {
+    grid-column: 1; grid-row: 1;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    padding: 12px 13px;
+    gap: 8px;
+  }
+  #tab-office .home-col-l { grid-column: 1; grid-row: 2; }
+  #tab-office .home-col-r { grid-column: 2; grid-row: 1 / span 2; }
+  #tab-office .staff-card .agent-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-office .home-card { padding: 13px 14px; }
+
+  /* ── 업무 보드: 5열 칸반 (가로 스크롤 없음) ───────────────── */
+  #tab-board .board-top { padding: 10px 18px; }
+  #tab-board .task-form { padding: 12px 18px; }
+  #tab-board .board-cols {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px 18px 26px;
+    overflow: visible;
+    align-items: start;
+  }
+  #tab-board .board-col { flex: none; min-width: 0; }
+
+  /* ── 결재함: 대기(좌) · 처리 이력(우) 2열 ─────────────────── */
+  #tab-inbox.on {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-areas:
+      "top top"
+      "form form"
+      "pending label"
+      "pending history";
+    align-items: start;
+    align-content: start;
+  }
+  #tab-inbox .board-top { grid-area: top; padding: 10px 18px; }
+  #tab-inbox .task-form { grid-area: form; padding: 12px 18px; }
+  #tab-inbox #inboxPending { grid-area: pending; padding: 12px 10px 12px 18px; }
+  #tab-inbox .sec-label { grid-area: label; padding: 12px 18px 4px 10px; }
+  #tab-inbox #inboxHistory { grid-area: history; padding: 0 18px 24px 10px; }
+
+  /* ── 업무 데이터베이스: 2열 입력 그리드 ───────────────────── */
+  #tab-database .board-top { padding: 10px 18px; }
+  #tab-database .wiki-body { padding: 14px 18px 28px; }
+  .wiki-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 16px; align-items: start; }
+
+  /* ── 회의록: 2열 카드 그리드 ──────────────────────────────── */
+  #tab-archive .archive-top { padding: 12px 18px; }
+  #tab-archive .archive-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+    padding: 14px 18px 26px;
+  }
+
+  /* ── 협업방: 읽기 폭 제한(가운데 정렬) · 말풍선 폭 축소 ────────── */
+  .room-bar { padding: 8px 22px; }
+  .room-switcher { padding: 10px 22px; }
+  .chat-feed {
+    padding-left: max(22px, calc((100% - 1080px) / 2));
+    padding-right: max(22px, calc((100% - 1080px) / 2));
+  }
+  .msg-row { max-width: 70%; }
+  .msg-row.me { max-width: 62%; }
+  .chat-composer {
+    padding-left: max(22px, calc((100% - 1080px) / 2));
+    padding-right: max(22px, calc((100% - 1080px) / 2));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .compose-box, .board-top, .archive-top { max-width: none; }
+}
+
+@media (min-width: 1200px) {
+  .tab { padding: 13px 20px; font-size: 13.5px; }
+  #tab-office.on { gap: 14px; padding: 14px 22px 30px; }
+  #tab-office .staff-card .agent-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-board .board-cols { gap: 12px; padding: 14px 22px 30px; }
+  #tab-inbox #inboxPending { padding-left: 22px; }
+  #tab-inbox #inboxHistory { padding-right: 22px; }
+  #tab-archive .archive-list { padding: 16px 22px 30px; }
+  .topbar { padding: 15px 24px; }
+}
