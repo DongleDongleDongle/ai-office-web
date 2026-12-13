@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jun's International · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-22" />
+  <link rel="stylesheet" href="style.css?v=20261213-23" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -323,7 +323,10 @@
             <button id="restoreAllBtn" class="ghost-btn" type="button">되돌리기</button>
           </div>
         </div>
-        <div id="chatFeedAll" class="chat-feed"></div>
+        <div class="feed-wrap">
+          <div id="chatFeedAll" class="chat-feed"></div>
+          <button id="scrollLatestAll" class="scroll-latest hidden" data-feed="chatFeedAll" type="button">⬇️ 최신으로</button>
+        </div>
         <div class="chat-composer">
           <div class="mode-row">
             <div class="seg"><span class="seg-btn on">🤝 모든 AI 자동 회의</span></div>
@@ -356,7 +359,10 @@
             <button id="restoreCustomBtn" class="ghost-btn" type="button">되돌리기</button>
           </div>
         </div>
-        <div id="chatFeedCustom" class="chat-feed"></div>
+        <div class="feed-wrap">
+          <div id="chatFeedCustom" class="chat-feed"></div>
+          <button id="scrollLatestCustom" class="scroll-latest hidden" data-feed="chatFeedCustom" type="button">⬇️ 최신으로</button>
+        </div>
         <div class="chat-composer">
           <div class="mode-row">
             <div class="seg"><span class="seg-btn on">🎯 선택 AI 자동 회의</span></div>
@@ -480,6 +486,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=20261213-21"></script>
+  <script src="app.js?v=20261213-23"></script>
 </body>
 </html>

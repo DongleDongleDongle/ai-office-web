@@ -7,8 +7,10 @@
   var SS_EMAIL = "ai_office_email";
   var SS_TURNS_ALL = "ai_office_turns_all";
   var SS_TURNS_CUSTOM = "ai_office_turns_custom";
-  var SS_HIDDEN_ALL = "ai_office_hidden_all";
-  var SS_HIDDEN_CUSTOM = "ai_office_hidden_custom";
+  var LS_CLEANED_ALL = "ai_office_cleaned_all";        // "정리"는 새로고침·재접속 후에도 유지(localStorage)
+  var LS_CLEANED_CUSTOM = "ai_office_cleaned_custom";
+  var LEGACY_HIDDEN_ALL = "ai_office_hidden_all";      // 예전 sessionStorage 방식 → 마이그레이션용
+  var LEGACY_HIDDEN_CUSTOM = "ai_office_hidden_custom";
   var LS_ACTIVE = "ai_office_active_agents";
   var LS_ROOMS = "ai_office_custom_rooms";
   var LS_CUR_ROOM = "ai_office_cur_room";
@@ -61,6 +63,71 @@
     } catch (_) { return fallback; }
   }
 
+  /* ---------- "정리" 기록: { at: 이 시각 이전 대화 숨김, meetings: 진행 중이라 남길 회의 } ---------- */
+  function normalizeClean(raw) {
+    if (raw === null || raw === undefined || raw === "") return null;
+    var val = raw;
+    if (typeof raw === "string") {
+      var s = raw.trim();
+      if (!s) return null;
+      if (s.charAt(0) === "{") {
+        try { val = JSON.parse(s); } catch (_) { val = s; }
+      } else {
+        val = { at: s, meetings: [] };          // 예전 방식(시각 문자열만 저장)
+      }
+    }
+    if (typeof val === "string") return val ? { at: val, meetings: [] } : null;
+    if (!val || typeof val !== "object") return null;
+    var at = String(val.at || val.cleaned_at || val.hidden_at || "");
+    if (!at) return null;
+    var ids = Array.isArray(val.meetings) ? val.meetings
+      : (Array.isArray(val.keep_meetings) ? val.keep_meetings : []);
+    return { at: at, meetings: ids.map(String) };
+  }
+
+  function loadCleanedCustom() {
+    var map = loadJson(LS_CLEANED_CUSTOM, null);
+    if (!map || typeof map !== "object" || Array.isArray(map)) map = {};
+    var legacy = loadJson(LEGACY_HIDDEN_CUSTOM, null);
+    if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+      Object.keys(legacy).forEach(function (k) {
+        if (!map[k] && legacy[k]) map[k] = { at: String(legacy[k]), meetings: [] };
+      });
+    }
+    return map;
+  }
+
+  function newestStamp(list) {
+    var newest = "";
+    (list || []).forEach(function (i) {
+      var c = String(i.created_at || "");
+      if (c > newest) newest = c;
+    });
+    return newest || new Date().toISOString();
+  }
+
+  function activeMeetingIds(list) {
+    var ids = [];
+    (list || []).forEach(function (i) {
+      if (i.meeting_id && i.status === "pending" && ids.indexOf(i.meeting_id) < 0) ids.push(i.meeting_id);
+    });
+    return ids;
+  }
+
+  // 정리 이후 대화만 남긴다. 진행 중(pending) 턴과 그 회의는 숨기지 않는다.
+  function filterCleaned(list, raw) {
+    var clean = normalizeClean(raw);
+    if (!clean) return { items: list, hidden: 0 };
+    var keep = clean.meetings || [];
+    var kept = list.filter(function (i) {
+      if (String(i.created_at || "") > clean.at) return true;
+      if (i.status === "pending") return true;
+      if (i.meeting_id && keep.indexOf(i.meeting_id) >= 0) return true;
+      return false;
+    });
+    return { items: kept, hidden: list.length - kept.length };
+  }
+
   function makeRoomId(agents) {
     return "custom:" + agents.slice().sort().join("+");
   }
@@ -88,8 +155,11 @@
     currentCustomRoomId: localStorage.getItem(LS_CUR_ROOM) || initialRooms[0].id,
     turnsAll: Number(sessionStorage.getItem(SS_TURNS_ALL) || "6") || 6,
     turnsCustom: Number(sessionStorage.getItem(SS_TURNS_CUSTOM) || "4") || 4,
-    hiddenAll: sessionStorage.getItem(SS_HIDDEN_ALL) || "",
-    hiddenCustom: loadJson(SS_HIDDEN_CUSTOM, {}),
+    cleanedAll: normalizeClean(localStorage.getItem(LS_CLEANED_ALL) || sessionStorage.getItem(LEGACY_HIDDEN_ALL) || ""),
+    cleanedCustom: loadCleanedCustom(),
+    showOlderAll: false,
+    showOlderCustom: {},
+    pendingScroll: {},
     openMeetings: {},
     archiveQuery: "",
     agents: null,
@@ -161,8 +231,63 @@
   function fmtTime(iso) {
     if (!iso) return "";
     try {
-      return new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      return new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
     } catch (_) { return ""; }
+  }
+
+  /* ---------- 한국시간(KST) 타임스탬프 ---------- */
+  var KST_FMT = null;
+
+  function kstParts(iso) {
+    if (!iso) return null;
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    if (KST_FMT === null) {
+      try {
+        KST_FMT = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        });
+      } catch (_) { KST_FMT = false; }
+    }
+    if (!KST_FMT) {   // Intl 시간대 미지원 브라우저: UTC+9 수동 보정
+      var k = new Date(d.getTime() + 9 * 3600 * 1000);
+      return { y: k.getUTCFullYear(), m: k.getUTCMonth() + 1, d: k.getUTCDate(), hh: k.getUTCHours(), mm: k.getUTCMinutes() };
+    }
+    var out = {};
+    KST_FMT.formatToParts(d).forEach(function (p) {
+      if (p.type === "year") out.y = Number(p.value);
+      else if (p.type === "month") out.m = Number(p.value);
+      else if (p.type === "day") out.d = Number(p.value);
+      else if (p.type === "hour") out.hh = Number(p.value);
+      else if (p.type === "minute") out.mm = Number(p.value);
+    });
+    return out;
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  // 오늘이면 "21:05", 올해면 "12/13 21:05", 그 전이면 "25.12.13 21:05"
+  function fmtKst(iso) {
+    var p = kstParts(iso);
+    if (!p) return "";
+    var now = kstParts(new Date().toISOString());
+    var hm = pad2(p.hh) + ":" + pad2(p.mm);
+    if (now && p.y === now.y && p.m === now.m && p.d === now.d) return hm;
+    if (now && p.y === now.y) return p.m + "/" + p.d + " " + hm;
+    return String(p.y).slice(2) + "." + p.m + "." + p.d + " " + hm;
+  }
+
+  function fmtKstFull(iso) {
+    var p = kstParts(iso);
+    if (!p) return "";
+    return p.y + "." + pad2(p.m) + "." + pad2(p.d) + " " + pad2(p.hh) + ":" + pad2(p.mm) + " KST";
+  }
+
+  function timeSpan(iso) {
+    var short = fmtKst(iso);
+    if (!short) return "";
+    return '<span class="msg-time" title="' + esc(fmtKstFull(iso)) + '">' + esc(short) + "</span>";
   }
 
   function fmtWon(n) {
@@ -203,6 +328,25 @@
     state.tab = tabName;
     document.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tabName); });
     document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("on", p.id === "tab-" + tabName); });
+    if (tabName === "room-all" || tabName === "room-custom") {
+      fitRoomPanels();
+      var key = tabName === "room-all" ? "all" : "room:" + currentCustomRoom().id;
+      // 탭이 보이는 순간에 높이를 다시 잡고, 이전 대화가 아니라 최신 위치로 정확히 내린다.
+      requestAnimationFrame(function () {
+        fitRoomPanels();
+        state.pendingScroll[key] = null;
+        scrollFeed(key, "bottom");
+        updateScrollBtn(feedEl(key));
+      });
+    }
+  }
+
+  // 협업방은 화면 높이에 맞춰 대화 영역만 안에서 스크롤되게 한다(입력창은 항상 아래 고정).
+  function fitRoomPanels() {
+    var chrome = document.querySelector(".chrome");
+    if (!chrome) return;
+    var h = Math.round(chrome.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty("--chrome-h", h + "px");
   }
 
   function renderActiveToggles() {
@@ -817,7 +961,59 @@
     });
   }
 
-  function renderFeedInto(box, statusEl, stopBtn, list, activeNote) {
+  /* ---------- 협업방: 최근 회의만 펼치기 · 이전 대화 접기 · 최신 스크롤 ---------- */
+  var feedScroll = {};
+
+  function feedGap(el) {
+    return el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
+  }
+
+  function feedEl(roomKey) {
+    return roomKey === "all" ? $("#chatFeedAll") : $("#chatFeedCustom");
+  }
+
+  // 대화를 회의(meeting_id) 단위 묶음으로 나눈다. 회의가 아닌 단발 지시는 1건씩 묶음.
+  function blockOf(list) {
+    var blocks = [];
+    var map = {};
+    (list || []).forEach(function (i) {
+      var key = i.meeting_id || ("single:" + i.id);
+      if (!map[key]) {
+        map[key] = { key: key, meetingId: i.meeting_id || null, items: [] };
+        blocks.push(map[key]);
+      }
+      map[key].items.push(i);
+    });
+    return blocks;
+  }
+
+  function olderOpen(roomKey) {
+    return roomKey === "all" ? state.showOlderAll : Boolean(state.showOlderCustom[roomKey]);
+  }
+
+  function setOlderOpen(roomKey, val) {
+    if (roomKey === "all") state.showOlderAll = Boolean(val);
+    else state.showOlderCustom[roomKey] = Boolean(val);
+  }
+
+  function updateScrollBtn(el) {
+    if (!el) return;
+    var btn = document.querySelector('.scroll-latest[data-feed="' + el.id + '"]');
+    if (!btn) return;
+    btn.classList.toggle("hidden", feedGap(el) < 90);
+  }
+
+  function scrollFeed(roomKey, mode) {
+    var el = feedEl(roomKey);
+    if (!el) return;
+    if (mode === "top") el.scrollTop = 0;
+    else el.scrollTop = el.scrollHeight;
+    updateScrollBtn(el);
+  }
+
+  function renderFeedInto(box, statusEl, stopBtn, list, activeNote, roomKey, hiddenCount) {
+    roomKey = roomKey || "all";
+    hiddenCount = hiddenCount || 0;
     var activeMeeting = list.find(function (i) { return i.meeting_id && i.status === "pending"; });
     var hasPending = list.some(function (i) { return i.status === "pending"; });
 
@@ -835,8 +1031,26 @@
       stopBtn.classList.add("hidden");
     }
 
+    // 과거 회의는 접고, 가장 최근 회의(또는 진행 중인 회의)만 기본으로 펼친다.
+    var blocks = blockOf(list);
+    var showOlder = olderOpen(roomKey);
+    var latestBlock = blocks.length ? blocks[blocks.length - 1] : null;
+    var olderBlocks = blocks.length > 1 ? blocks.slice(0, -1) : [];
+    var olderItemCount = olderBlocks.reduce(function (n, b) { return n + b.items.length; }, 0);
+    var renderItems = (showOlder || !olderBlocks.length) ? list : latestBlock.items;
+
     var html = [];
-    list.forEach(function (i) {
+    if (hiddenCount > 0) {
+      html.push('<div class="clean-note"><span>🗂️ 정리로 이전 대화 <b>' + hiddenCount + "건</b> 숨김</span>" +
+        '<button type="button" class="clean-undo" data-room="' + esc(roomKey) + '">되돌리기</button></div>');
+    }
+    if (olderItemCount > 0) {
+      html.push('<button type="button" class="older-toggle" data-room="' + esc(roomKey) + '" data-older="' +
+        (showOlder ? "close" : "open") + '">' +
+        (showOlder ? "📜 이전 대화 접기 ▴" : "📜 이전 대화 " + olderItemCount + "건 보기 ▾") +
+        "</button>");
+    }
+    renderItems.forEach(function (i) {
       var turnBadge = i.meeting_id
         ? '<span class="turn-badge">회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + '</span>'
         : (i.is_broadcast ? '<span class="bcast-badge">📢 공통 지시</span>' : "");
@@ -849,7 +1063,7 @@
           '<div class="msg-row me">' +
           '<div class="avatar me">나</div>' +
           '<div class="bubble-wrap">' +
-          '<div class="actor-line">' + turnBadge + '<span>나</span></div>' +
+          '<div class="actor-line">' + turnBadge + '<span>나</span>' + timeSpan(i.created_at) + '</div>' +
           '<div class="bubble me">' + esc(stripPrefix(i.message)) + '</div>' +
           '</div></div>'
         );
@@ -868,7 +1082,7 @@
           '<div class="msg-row">' +
           '<div class="avatar ' + meta.cls + '">' + meta.init + '</div>' +
           '<div class="bubble-wrap">' +
-          '<div class="actor-line"><span>' + meta.name + '</span>' + turnBadge + '</div>' +
+          '<div class="actor-line"><span>' + meta.name + '</span>' + turnBadge + timeSpan(i.replied_at || i.created_at) + '</div>' +
           '<div class="bubble ' + meta.cls + '">' + esc(i.reply) + '</div>' +
           '</div></div>'
         );
@@ -886,18 +1100,85 @@
         html.push('<div class="relay-pill finish">' + finishText + '</div>');
       }
     }
+    var prevScroll = { top: box.scrollTop, nearBottom: feedGap(box) < 90 };
     box.innerHTML = html.join("") || '<div class="sub">아직 대화가 없어요.</div>';
-    box.scrollTop = box.scrollHeight;
+    box.querySelectorAll(".older-toggle").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var opening = btn.dataset.older === "open";
+        setOlderOpen(roomKey, opening);
+        state.pendingScroll[roomKey] = opening ? "top" : "bottom";
+        renderRooms(state.feed);
+      });
+    });
+    box.querySelectorAll(".clean-undo").forEach(function (btn) {
+      btn.addEventListener("click", function () { restoreRoom(btn.dataset.room); });
+    });
+    var want = state.pendingScroll[roomKey];
+    state.pendingScroll[roomKey] = null;
+    if (want === "top") box.scrollTop = 0;
+    else if (want === "bottom" || prevScroll.nearBottom) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = prevScroll.top;
+    feedScroll[roomKey] = { top: box.scrollTop, nearBottom: feedGap(box) < 90 };
+    updateScrollBtn(box);
+  }
+
+  function roomItems(items, roomId) {
+    return (items || []).filter(function (i) {
+      return roomId === "all" ? (!i.room_id || i.room_id === "all") : i.room_id === roomId;
+    });
+  }
+
+  function cleanRoom(roomKey) {
+    var list = roomKey === "all" ? roomItems(state.feed, "all") : roomItems(state.feed, roomKey.slice(5));
+    var rec = {
+      at: newestStamp(list),
+      meetings: activeMeetingIds(list),
+      cleaned_at: new Date().toISOString()
+    };
+    if (roomKey === "all") {
+      state.cleanedAll = rec;
+      localStorage.setItem(LS_CLEANED_ALL, JSON.stringify(rec));
+      sessionStorage.removeItem(LEGACY_HIDDEN_ALL);
+    } else {
+      state.cleanedCustom[roomKey.slice(5)] = rec;
+      localStorage.setItem(LS_CLEANED_CUSTOM, JSON.stringify(state.cleanedCustom));
+    }
+    setOlderOpen(roomKey, false);
+    state.pendingScroll[roomKey] = "bottom";
+    renderRooms(state.feed);
+  }
+
+  function restoreRoom(roomKey) {
+    if (roomKey === "all") {
+      state.cleanedAll = null;
+      localStorage.removeItem(LS_CLEANED_ALL);
+      sessionStorage.removeItem(LEGACY_HIDDEN_ALL);
+    } else if (roomKey.indexOf("room:") === 0) {
+      delete state.cleanedCustom[roomKey.slice(5)];
+      localStorage.setItem(LS_CLEANED_CUSTOM, JSON.stringify(state.cleanedCustom));
+    }
+    state.pendingScroll[roomKey] = "bottom";
+    renderRooms(state.feed);
+  }
+
+  function syncCleanButtons() {
+    var allOn = Boolean(normalizeClean(state.cleanedAll));
+    var customOn = Boolean(normalizeClean(state.cleanedCustom[currentCustomRoom().id]));
+    var ca = $("#cleanAllBtn");
+    var ra = $("#restoreAllBtn");
+    var cu = $("#cleanCustomBtn");
+    var cs = $("#restoreCustomBtn");
+    if (ca) { ca.classList.toggle("on", allOn); ca.title = allOn ? "지금 대화까지 다시 정리" : "현재까지 대화를 숨깁니다"; }
+    if (ra) ra.classList.toggle("hidden", !allOn);
+    if (cu) { cu.classList.toggle("on", customOn); cu.title = customOn ? "지금 대화까지 다시 정리" : "현재까지 대화를 숨깁니다"; }
+    if (cs) cs.classList.toggle("hidden", !customOn);
   }
 
   function renderRooms(items) {
     // 모든 AI 협업방 (room_id 없음 또는 room_id === 'all')
-    var allItems = items.filter(function (i) {
-      var inAll = !i.room_id || i.room_id === "all";
-      return inAll && (!state.hiddenAll || (i.created_at || "") > state.hiddenAll);
-    });
-    renderFeedInto($("#chatFeedAll"), $("#roomAllStatus"), $("#stopAllBtn"), allItems, "5명 전체 협업방 · 준비 완료");
-    var hasPendingAll = allItems.some(function (i) { return i.status === "pending"; });
+    var allRes = filterCleaned(roomItems(items, "all"), state.cleanedAll);
+    renderFeedInto($("#chatFeedAll"), $("#roomAllStatus"), $("#stopAllBtn"), allRes.items, "5명 전체 협업방 · 준비 완료", "all", allRes.hidden);
+    var hasPendingAll = allRes.items.some(function (i) { return i.status === "pending"; });
     $("#roomAllSendBtn").textContent = hasPendingAll ? "⚡ 추가 지시" : "전송";
     $("#roomAllInput").placeholder = hasPendingAll ? "진행 중인 회의에 추가 지시·의견 전달…" : "모든 AI 협업방 주제 입력…";
 
@@ -919,11 +1200,9 @@
 
     renderRoomSwitcher();
     var room = currentCustomRoom();
-    var hid = state.hiddenCustom[room.id] || "";
-    var customItems = items.filter(function (i) {
-      return i.room_id === room.id && (!hid || (i.created_at || "") > hid);
-    });
-    renderFeedInto($("#chatFeedCustom"), $("#roomCustomStatus"), $("#stopCustomBtn"), customItems, makeRoomLabel(room.agents) + " · 준비 완료");
+    var customRes = filterCleaned(roomItems(items, room.id), state.cleanedCustom[room.id]);
+    renderFeedInto($("#chatFeedCustom"), $("#roomCustomStatus"), $("#stopCustomBtn"), customRes.items, makeRoomLabel(room.agents) + " · 준비 완료", "room:" + room.id, customRes.hidden);
+    syncCleanButtons();
   }
 
   function renderRoomSwitcher() {
@@ -1313,30 +1592,33 @@
     });
 
     $("#cleanAllBtn").addEventListener("click", function () {
-      var last = state.feed[state.feed.length - 1];
-      state.hiddenAll = last ? last.created_at : new Date().toISOString();
-      sessionStorage.setItem(SS_HIDDEN_ALL, state.hiddenAll);
-      renderRooms(state.feed);
+      cleanRoom("all");
     });
     $("#restoreAllBtn").addEventListener("click", function () {
-      state.hiddenAll = "";
-      sessionStorage.removeItem(SS_HIDDEN_ALL);
-      renderRooms(state.feed);
+      restoreRoom("all");
     });
 
     $("#cleanCustomBtn").addEventListener("click", function () {
-      var room = currentCustomRoom();
-      var last = state.feed[state.feed.length - 1];
-      state.hiddenCustom[room.id] = last ? last.created_at : new Date().toISOString();
-      localStorage.setItem(SS_HIDDEN_CUSTOM, JSON.stringify(state.hiddenCustom));
-      renderRooms(state.feed);
+      cleanRoom("room:" + currentCustomRoom().id);
     });
     $("#restoreCustomBtn").addEventListener("click", function () {
-      var room = currentCustomRoom();
-      delete state.hiddenCustom[room.id];
-      localStorage.setItem(SS_HIDDEN_CUSTOM, JSON.stringify(state.hiddenCustom));
-      renderRooms(state.feed);
+      restoreRoom("room:" + currentCustomRoom().id);
     });
+
+    // ⬇️ 최신으로: 위로 스크롤한 상태에서만 보이는 빠른 이동 버튼
+    ["#chatFeedAll", "#chatFeedCustom"].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.addEventListener("scroll", function () { updateScrollBtn(el); }, { passive: true });
+    });
+    document.querySelectorAll(".scroll-latest").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var el = document.getElementById(btn.dataset.feed);
+        if (!el) return;
+        el.scrollTop = el.scrollHeight;
+        updateScrollBtn(el);
+      });
+    });
+    window.addEventListener("resize", fitRoomPanels);
 
     $("#archiveSearch").addEventListener("input", function (e) {
       state.archiveQuery = e.target.value;
@@ -1534,6 +1816,7 @@
     renderActiveToggles();
     updateModeUIAll();
     updateModeUICustom();
+    fitRoomPanels();
     syncFeed();
     setInterval(syncFeed, 25000);
   }
