@@ -136,6 +136,8 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .bubble.groq { background: var(--groq); color: var(--groq-ink); border-top-left-radius: 4px; }
 
 .relay-pill { align-self: center; font-size: 11px; color: var(--muted); background: #eaecef; padding: 4px 10px; border-radius: 999px; }
+.relay-pill.pending { background: #fff3bf; color: #b07400; font-weight: 600; }
+.relay-pill.finish { background: #e6fcf5; color: #0ca678; font-weight: 700; border: 1px solid #b2f2bb; margin: 8px 0; }
 
 .chat-composer { border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; display: flex; flex-direction: column; gap: 7px; }
 .mode-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }

@@ -217,7 +217,12 @@
       statusEl.textContent = "회의 진행 중 (" + activeMeeting.turn_index + "/" + maxLbl + "턴)";
       stopBtn.classList.remove("hidden");
     } else {
-      statusEl.textContent = hasPending ? "다음 답변을 기다려요" : activeNote;
+      var lastItem = list.length ? list[list.length - 1] : null;
+      if (lastItem && lastItem.meeting_id && lastItem.status === "done") {
+        statusEl.textContent = activeNote.replace(" · 준비 완료", "").replace(" · 대기 중", "") + " · 회의 완료";
+      } else {
+        statusEl.textContent = hasPending ? "다음 답변을 기다려요" : activeNote;
+      }
       stopBtn.classList.add("hidden");
     }
 
@@ -238,7 +243,11 @@
         );
       } else {
         var toWho = actorMeta(i.source).name;
-        html.push('<div class="relay-pill">🤝 회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + ' · ' + esc(toWho) + '에게 전달 중</div>');
+        if (i.status === "pending") {
+          html.push('<div class="relay-pill pending">⏳ 회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + ' · ' + esc(toWho) + ' 답변 작성 중…</div>');
+        } else {
+          html.push('<div class="relay-pill">🤝 회의 ' + i.turn_index + '/' + turnsLabel(i.max_turns) + ' · ' + esc(toWho) + ' 답변 완료</div>');
+        }
       }
 
       if (i.status === "done" && i.reply) {
@@ -253,6 +262,18 @@
         );
       }
     });
+
+    if (list.length > 0 && !hasPending) {
+      var last = list[list.length - 1];
+      if (last.meeting_id && last.status === "done") {
+        var replyTxt = last.reply || "";
+        var concluded = replyTxt.indexOf("[회의 종료]") >= 0 || replyTxt.indexOf("[최종 합의]") >= 0;
+        var finishText = concluded
+          ? "🏁 회의 종료 (합의 완료 · " + last.turn_index + "/" + turnsLabel(last.max_turns) + "턴)"
+          : "🏁 회의 종료 (총 " + last.turn_index + "/" + turnsLabel(last.max_turns) + "턴 완료)";
+        html.push('<div class="relay-pill finish">' + finishText + '</div>');
+      }
+    }
     box.innerHTML = html.join("") || '<div class="sub">아직 대화가 없어요.</div>';
     box.scrollTop = box.scrollHeight;
   }
@@ -263,7 +284,7 @@
       var inAll = !i.room_id || i.room_id === "all";
       return inAll && (!state.hiddenAll || (i.created_at || "") > state.hiddenAll);
     });
-    renderFeedInto($("#chatFeedAll"), $("#roomAllStatus"), $("#stopAllBtn"), allItems, "4명 전체 협업방 · 대기 중");
+    renderFeedInto($("#chatFeedAll"), $("#roomAllStatus"), $("#stopAllBtn"), allItems, "5명 전체 협업방 · 준비 완료");
 
     // 선택 협업방: 서버 기록에서 custom: 방 자동 발견
     items.forEach(function (i) {
@@ -287,7 +308,7 @@
     var customItems = items.filter(function (i) {
       return i.room_id === room.id && (!hid || (i.created_at || "") > hid);
     });
-    renderFeedInto($("#chatFeedCustom"), $("#roomCustomStatus"), $("#stopCustomBtn"), customItems, makeRoomLabel(room.agents) + " · 대기 중");
+    renderFeedInto($("#chatFeedCustom"), $("#roomCustomStatus"), $("#stopCustomBtn"), customItems, makeRoomLabel(room.agents) + " · 준비 완료");
   }
 
   function renderRoomSwitcher() {
