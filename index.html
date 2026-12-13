@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>준's AI 사무실 · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-6" />
+  <link rel="stylesheet" href="style.css?v=20261213-7" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -48,6 +48,39 @@
 
       <!-- 탭 1: 사장님 업무 -->
       <div id="tab-office" class="tab-panel on">
+        <div class="home-stack">
+          <section class="home-card goal-card">
+            <div class="home-head">
+              <span class="home-title">🎯 회사 목표</span>
+              <button id="goalEditBtn" class="ghost-btn" type="button">수정</button>
+            </div>
+            <p id="goalText" class="goal-text"></p>
+            <div id="goalEditor" class="hidden">
+              <textarea id="goalInput" rows="2" placeholder="회사 목표를 입력하세요"></textarea>
+              <div class="row-end gap-6">
+                <button id="goalCancelBtn" class="ghost-btn" type="button">취소</button>
+                <button id="goalSaveBtn" class="primary-btn" type="button">저장</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="home-card">
+            <div class="home-head">
+              <span class="home-title">💰 AI 직원 인건비 현황</span>
+              <span class="payroll-total">월 0원</span>
+            </div>
+            <ul id="payrollList" class="payroll-list"></ul>
+            <p class="payroll-note">전 직원 무료 플랜 · 고정 인건비 0원</p>
+          </section>
+
+          <section class="home-card">
+            <div class="home-head">
+              <span class="home-title">🚧 미해결 프로젝트</span>
+              <button id="goBoardBtn" class="ghost-btn" type="button">업무 보드 →</button>
+            </div>
+            <div id="openProjects" class="open-projects"></div>
+          </section>
+        </div>
         <div class="compose-box">
           <div class="agent-cards agent-cards-2" id="targetCards">
             <div class="agent-card on" data-target="all" role="button" tabindex="0">
@@ -141,39 +174,6 @@
           <div class="row-end">
             <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>
           </div>
-        </div>
-        <div class="home-stack">
-          <section class="home-card goal-card">
-            <div class="home-head">
-              <span class="home-title">🎯 회사 목표</span>
-              <button id="goalEditBtn" class="ghost-btn" type="button">수정</button>
-            </div>
-            <p id="goalText" class="goal-text"></p>
-            <div id="goalEditor" class="hidden">
-              <textarea id="goalInput" rows="2" placeholder="회사 목표를 입력하세요"></textarea>
-              <div class="row-end gap-6">
-                <button id="goalCancelBtn" class="ghost-btn" type="button">취소</button>
-                <button id="goalSaveBtn" class="primary-btn" type="button">저장</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="home-card">
-            <div class="home-head">
-              <span class="home-title">💰 AI 직원 인건비 현황</span>
-              <span class="payroll-total">월 0원</span>
-            </div>
-            <ul id="payrollList" class="payroll-list"></ul>
-            <p class="payroll-note">전 직원 무료 플랜 · 고정 인건비 0원</p>
-          </section>
-
-          <section class="home-card">
-            <div class="home-head">
-              <span class="home-title">🚧 미해결 프로젝트</span>
-              <button id="goBoardBtn" class="ghost-btn" type="button">업무 보드 →</button>
-            </div>
-            <div id="openProjects" class="open-projects"></div>
-          </section>
         </div>
       </div>
 
@@ -338,6 +338,6 @@
       </div>
     </section>
   </div>
-  <script src="app.js?v=20261213-8"></script>
+  <script src="app.js?v=20261213-9"></script>
 </body>
 </html>
