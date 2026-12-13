@@ -32,13 +32,20 @@
   ];
   var APPROVAL_LABEL = { approved: "✅ 승인", rejected: "❌ 반려", revision_requested: "✏️ 수정 지시", pending: "⏳ 결재 대기" };
   var PAYROLL = [
-    { ico: "🥒", name: "피클", cost: "무료" },
-    { ico: "🎧", name: "뮤즈", cost: "무료" },
-    { ico: "✨", name: "Gemini", cost: "무료" },
-    { ico: "⚫", name: "ChatGPT Dot", cost: "무료" },
-    { ico: "⚡", name: "Groq", cost: "무료" }
+    { id: "pickle", ico: "🥒", name: "피클", cost: "무료" },
+    { id: "agent-room", ico: "🎧", name: "뮤즈", cost: "무료" },
+    { id: "gemini", ico: "✨", name: "Gemini", cost: "무료" },
+    { id: "dot", ico: "⚫", name: "ChatGPT Dot", cost: "무료" },
+    { id: "groq", ico: "⚡", name: "Groq", cost: "무료" }
   ];
   var WIKI_MARKERS = ["\n\n[업무 데이터베이스", "\n\n[회사 공통 지식창고"];
+  var BRIEF_SECTIONS = [
+    ["kdp", "📚 KDP"],
+    ["trading", "📈 자동매매"],
+    ["approvals", "📝 결재"],
+    ["tasks", "🗂️ 업무"],
+    ["priority", "🎯 오늘 우선순위"]
+  ];
 
   function loadJson(key, fallback) {
     try {
@@ -86,7 +93,14 @@
     pendingApprovals: 0,
     wiki: {},
     wikiDirty: false,
-    taskDeleteArm: null
+    taskDeleteArm: null,
+    latestBriefing: null,
+    revenueSummary: null,
+    staffStats: {},
+    revDeleteArm: null,
+    ratingTarget: null,
+    ratingScore: 0,
+    ratingPeriod: "weekly"
   };
 
   function $(sel) { return document.querySelector(sel); }
@@ -137,6 +151,10 @@
     try {
       return new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
     } catch (_) { return ""; }
+  }
+
+  function fmtWon(n) {
+    return Number(n || 0).toLocaleString("ko-KR") + "원";
   }
 
   function actorMeta(source) {
@@ -238,8 +256,18 @@
     if (document.activeElement !== $("#goalInput")) $("#goalInput").value = goal;
 
     $("#payrollList").innerHTML = PAYROLL.map(function (p) {
-      return '<li class="payroll-item"><b>' + p.ico + " " + esc(p.name) + '</b><span>' + esc(p.cost) + "</span></li>";
+      var st = (state.staffStats || {})[p.id] || {};
+      var wk = st.weekly || {};
+      var mo = st.monthly || {};
+      var label = (wk.count || mo.count)
+        ? "주간 " + (wk.grade || "-") + " · 월말 " + (mo.grade || "-")
+        : "무료";
+      return '<li class="payroll-item"><b>' + p.ico + " " + esc(p.name) + '</b><span>' + esc(label) + "</span></li>";
     }).join("");
+
+    renderRevenue();
+    renderBriefing();
+    renderStaffRatings();
 
     var order = { todo: 0, in_progress: 1, review: 2, hold: 3, done: 4 };
     var open = state.tasks.filter(function (t) { return t.status !== "done"; });
@@ -268,6 +296,173 @@
     box.querySelectorAll("[data-goto-task]").forEach(function (btn) {
       btn.addEventListener("click", function () { switchTab("board"); });
     });
+  }
+
+  /* ---------- 💰 수익 트래커 ---------- */
+  function renderRevenue() {
+    var rs = state.revenueSummary || {};
+    var total = Number(rs.month_total_krw || 0);
+    var goal = Number(rs.goal_krw || 1000000);
+    var pct = Number(rs.pct || 0);
+    $("#revTotal").textContent = fmtWon(total) + " / " + fmtWon(goal) + " (" + pct + "%)";
+    $("#revBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+    var remain = Math.max(0, goal - total);
+    $("#revGoalHint").textContent = remain > 0
+      ? "목표까지 " + fmtWon(remain) + " 남음 · 이번 달 " + (rs.count || 0) + "건"
+      : "🎉 이번 달 목표 달성! (" + fmtWon(total - goal) + " 초과)";
+
+    var items = (rs.items || []).slice().reverse();
+    var list = $("#revList");
+    if (!items.length) {
+      list.innerHTML = '<li class="rev-empty">아직 기록된 수익이 없습니다. 아래로 첫 수익을 기록해 보세요.</li>';
+      return;
+    }
+    list.innerHTML = items.map(function (r) {
+      return '<li class="rev-item" data-rev="' + esc(r.id) + '">' +
+        '<div class="rev-item-main">' +
+        '<div class="rev-item-top"><span class="rev-item-src">' + esc(r.source || "기타") + '</span>' +
+        '<span class="rev-item-amt">+' + fmtWon(r.amount_krw) + "</span></div>" +
+        (r.note ? '<div class="rev-item-note">' + esc(r.note) + "</div>" : "") +
+        '<div class="rev-item-date">' + esc(r.date || "") + "</div>" +
+        "</div>" +
+        '<button type="button" class="rev-item-del" data-revdel="' + esc(r.id) + '" title="삭제">×</button>' +
+        "</li>";
+    }).join("");
+
+    list.querySelectorAll(".rev-item-del").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var id = btn.dataset.revdel;
+        if (state.revDeleteArm !== id) {
+          state.revDeleteArm = id;
+          btn.classList.add("confirm");
+          btn.textContent = "삭제?";
+          setTimeout(function () {
+            if (state.revDeleteArm === id) {
+              state.revDeleteArm = null;
+              btn.classList.remove("confirm");
+              btn.textContent = "×";
+            }
+          }, 3000);
+          return;
+        }
+        state.revDeleteArm = null;
+        try {
+          await api("/api/office/revenues/" + encodeURIComponent(id), { method: "DELETE" });
+          await syncFeed();
+        } catch (err) {}
+      });
+    });
+  }
+
+  /* ---------- ☀️ 오늘의 모닝 브리핑 ---------- */
+  function renderBriefing() {
+    var b = state.latestBriefing;
+    var body = $("#briefBody");
+    var dateEl = $("#briefDate");
+    if (!b) {
+      dateEl.textContent = "";
+      body.innerHTML = '<div class="brief-empty">아직 오늘 브리핑이 도착하지 않았습니다. 매일 아침 08:30에 자동으로 도착합니다.</div>';
+      return;
+    }
+    var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    var isToday = String(b.date || "") === today;
+    dateEl.textContent = (b.date || "") + (isToday ? " · 오늘" : " · 지난 브리핑");
+    dateEl.style.opacity = isToday ? "1" : ".65";
+    var html = '<p class="brief-summary">' + esc(b.title || "") + (b.summary ? "\n" + esc(b.summary) : "") + "</p>";
+    var secs = b.sections || {};
+    BRIEF_SECTIONS.forEach(function (pair) {
+      var txt = secs[pair[0]];
+      if (!txt) return;
+      html += '<div class="brief-sec"><span class="brief-sec-label">' + pair[1] + "</span>" +
+        '<span class="brief-sec-text">' + esc(txt) + "</span></div>";
+    });
+    body.innerHTML = html;
+  }
+
+  /* ---------- ★ 직원 평가 ---------- */
+  function renderStaffRatings() {
+    ALL_AGENTS.forEach(function (ag) {
+      var st = (state.staffStats || {})[ag] || {};
+      var el = document.querySelector('.rating-score[data-score="' + ag + '"]');
+      if (!el) return;
+      var wk = st.weekly || {};
+      var mo = st.monthly || {};
+      el.innerHTML = kpiChip("주간", wk) + kpiChip("월말", mo);
+    });
+  }
+
+  function kpiChip(label, bucket) {
+    var grade = bucket && bucket.count ? (bucket.grade || "-") : "-";
+    var avg = bucket && bucket.count ? " (" + bucket.avg + ")" : "";
+    return '<span class="kpi-chip kpi-' + esc(String(grade).toLowerCase()) + '">' + esc(label) + " " + esc(grade) + esc(avg) + "</span>";
+  }
+
+  function renderRatingPeriod() {
+    var box = $("#ratingPeriod");
+    if (!box) return;
+    var opts;
+    box.innerHTML = ["weekly", "monthly", "spot"].map(function (p) {
+      var label = { weekly: "주간평가", monthly: "월말평가", spot: "수시" }[p];
+      return '<button type="button" class="period-btn' + (state.ratingPeriod === p ? " on" : "") + '" data-period="' + p + '">' + label + "</button>";
+    }).join("");
+    box.querySelectorAll("[data-period]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.ratingPeriod = btn.dataset.period;
+        renderRatingPeriod();
+      });
+    });
+  }
+
+  function openRatingSheet(agent, meetingId) {
+    var meta = AGENT_META[agent] || { name: agent };
+    state.ratingTarget = { agent: agent, meetingId: meetingId || null };
+    state.ratingScore = 0;
+    state.ratingPeriod = "weekly";
+    $("#ratingTitle").textContent = (meta.ico || "") + " " + (meta.name || agent) + " 평가" + (meetingId ? " · 회의 " + meetingId : "");
+    $("#ratingComment").value = "";
+    renderRatingStars();
+    renderRatingPeriod();
+    $("#ratingSheet").classList.remove("hidden");
+  }
+
+  function closeRatingSheet() {
+    $("#ratingSheet").classList.add("hidden");
+    state.ratingTarget = null;
+    state.ratingScore = 0;
+  }
+
+  function renderRatingStars() {
+    var box = $("#ratingStars");
+    box.innerHTML = [1, 2, 3, 4, 5].map(function (n) {
+      return '<button type="button" class="star-btn' + (n <= state.ratingScore ? " on" : "") + '" data-star="' + n + '">★</button>';
+    }).join("");
+    box.querySelectorAll("[data-star]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.ratingScore = Number(btn.dataset.star);
+        renderRatingStars();
+      });
+    });
+  }
+
+  async function saveRating() {
+    if (!state.ratingTarget) return;
+    if (!state.ratingScore) { $("#ratingTitle").textContent = "별점(★1~5)을 먼저 골라 주세요"; return; }
+    var payload = {
+      agent: state.ratingTarget.agent,
+      score: state.ratingScore,
+      comment: $("#ratingComment").value.trim(),
+      period_type: state.ratingPeriod || "weekly"
+    };
+    if (state.ratingTarget.meetingId) payload.meeting_id = state.ratingTarget.meetingId;
+    var btn = $("#ratingSave");
+    btn.disabled = true;
+    try {
+      await api("/api/office/ratings", { method: "POST", body: JSON.stringify(payload) });
+      closeRatingSheet();
+      await syncFeed();
+    } catch (err) {
+      btn.disabled = false;
+    }
   }
 
   /* ---------- 업무 보드 ---------- */
@@ -430,6 +625,10 @@
       var el = $("#" + pair[0]);
       if (el && document.activeElement !== el) el.value = (state.wiki && state.wiki[pair[1]]) || "";
     });
+    var krwEl = $("#wikiGoalKrw");
+    if (krwEl && document.activeElement !== krwEl) {
+      krwEl.value = String((state.wiki && state.wiki.monthly_goal_krw) || 1000000);
+    }
   }
 
   async function saveWiki() {
@@ -438,6 +637,11 @@
       var el = $("#" + pair[0]);
       if (el) payload[pair[1]] = el.value;
     });
+    var krwEl = $("#wikiGoalKrw");
+    if (krwEl) {
+      var krw = Number(String(krwEl.value).replace(/[^0-9]/g, ""));
+      if (krw > 0) payload.monthly_goal_krw = krw;
+    }
     var btn = $("#wikiSaveBtn");
     try {
       await api("/api/office/wiki", { method: "POST", body: JSON.stringify(payload) });
@@ -663,11 +867,19 @@
         return '<div class="arc-turn ' + meta.cls + '"><div class="arc-turn-who">' + esc(who) + '</div><div class="arc-turn-txt">' + esc(t.reply || "답변 대기 중…") + '</div></div>';
       }).join("");
 
+      var rateHtml = g.isMeeting
+        ? '<div class="arc-rate-wrap"><span class="arc-rate-label">⭐ 이번 회의 직원 평가 — 다음 회의에 바로 반영됩니다</span>' +
+          '<div class="arc-rate-row">' + ALL_AGENTS.map(function (ag) {
+            var m2 = AGENT_META[ag];
+            return '<button type="button" class="arc-rate-btn" data-arc-rate="' + ag + '">⭐ ' + esc(m2.short) + '</button>';
+          }).join("") + '</div></div>'
+        : "";
+
       return (
         '<div class="arc-card' + (isOpen ? ' open' : '') + '" data-key="' + esc(g.key) + '">' +
         '<div class="arc-head"><div class="arc-title-row"><span class="arc-title">' + esc(g.title) + '</span><span class="turn-badge">' + esc(badge) + '</span></div>' +
         '<div class="arc-meta"><span>' + esc(fmtTime(g.created_at)) + '</span><span>' + (isOpen ? '접기 ▲' : '펼쳐보기 ▼') + '</span></div></div>' +
-        '<div class="arc-body">' + turnsHtml +
+        '<div class="arc-body">' + turnsHtml + rateHtml +
         '<div class="arc-actions"><button type="button" class="ghost-btn arc-task" data-key="' + esc(g.key) + '">📋 업무 보드로</button>' +
         '<button type="button" class="ghost-btn arc-approval" data-key="' + esc(g.key) + '">✍️ 결재 기안</button>' +
         '<button type="button" class="ghost-btn arc-copy" data-key="' + esc(g.key) + '">📋 복사</button><button type="button" class="ghost-btn arc-dl" data-key="' + esc(g.key) + '">⬇️ .md 저장</button></div>' +
@@ -760,6 +972,14 @@
         a.click();
       });
     });
+
+    box.querySelectorAll(".arc-rate-btn").forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var card = btn.closest(".arc-card");
+        openRatingSheet(btn.dataset.arcRate, card ? card.dataset.key : null);
+      });
+    });
   }
 
   async function syncFeed() {
@@ -773,6 +993,9 @@
       state.approvals = data.approvals || [];
       state.pendingApprovals = data.pending_approvals || 0;
       if (data.wiki) state.wiki = data.wiki;
+      state.latestBriefing = data.latest_briefing || null;
+      state.revenueSummary = data.revenue_summary || null;
+      state.staffStats = data.staff_stats || {};
       renderAgentsStatus(state.agents, data.server_time);
       renderHome();
       renderBoard();
@@ -971,6 +1194,52 @@
         $("#goalEditor").classList.add("hidden");
         await syncFeed();
       } catch (err) {}
+    });
+
+    // ---- 💰 수익 트래커 ----
+    $("#revAddBtn").addEventListener("click", function () {
+      $("#revForm").classList.toggle("hidden");
+      if (!$("#revForm").classList.contains("hidden")) $("#revAmount").focus();
+    });
+    $("#revCancel").addEventListener("click", function () {
+      $("#revForm").classList.add("hidden");
+      $("#revAmount").value = "";
+      $("#revNote").value = "";
+    });
+    $("#revSave").addEventListener("click", async function () {
+      var amt = Number(String($("#revAmount").value).replace(/[^0-9]/g, ""));
+      if (!amt) { $("#revAmount").focus(); return; }
+      var btn = $("#revSave");
+      btn.disabled = true;
+      try {
+        await api("/api/office/revenues", {
+          method: "POST",
+          body: JSON.stringify({
+            amount_krw: amt,
+            source: $("#revSource").value,
+            note: $("#revNote").value.trim()
+          })
+        });
+        $("#revAmount").value = "";
+        $("#revNote").value = "";
+        $("#revForm").classList.add("hidden");
+        await syncFeed();
+      } catch (err) {}
+      btn.disabled = false;
+    });
+
+    // ---- ★ 직원 평가 ----
+    document.querySelectorAll(".rate-btn[data-rate]").forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openRatingSheet(btn.dataset.rate, null);
+      });
+    });
+    $("#ratingClose").addEventListener("click", closeRatingSheet);
+    $("#ratingCancel").addEventListener("click", closeRatingSheet);
+    $("#ratingSave").addEventListener("click", saveRating);
+    $("#ratingSheet").addEventListener("click", function (e) {
+      if (e.target === $("#ratingSheet")) closeRatingSheet();
     });
 
     // ---- 업무 보드 ----

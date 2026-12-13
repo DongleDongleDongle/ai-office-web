@@ -64,6 +64,41 @@
             </div>
           </section>
 
+          <section class="home-card revenue-card">
+            <div class="home-head">
+              <span class="home-title">💰 이번 달 수익 트래커</span>
+              <span id="revTotal" class="payroll-total">0원 / 1,000,000원 (0%)</span>
+            </div>
+            <div class="rev-track"><div id="revBar" class="rev-bar" style="width:0%"></div></div>
+            <div id="revGoalHint" class="rev-goal-hint">목표까지 남은 금액 1,000,000원</div>
+            <ul id="revList" class="rev-list"></ul>
+            <div id="revForm" class="task-form hidden rev-form">
+              <div class="task-form-row">
+                <input id="revAmount" type="number" inputmode="numeric" min="0" placeholder="금액(원)" />
+                <select id="revSource">
+                  <option value="KDP">KDP 로열티</option>
+                  <option value="부업/공모전">부업·공모전</option>
+                  <option value="자동매매">자동매매</option>
+                  <option value="기타">기타</option>
+                </select>
+              </div>
+              <input id="revNote" type="text" placeholder="메모 (선택) — 예: 1권 11월 로열티" />
+              <div class="row-end gap-6">
+                <button id="revCancel" class="ghost-btn" type="button">취소</button>
+                <button id="revSave" class="primary-btn" type="button">저장</button>
+              </div>
+            </div>
+            <button id="revAddBtn" class="ghost-btn rev-add" type="button">+ 수익 기록</button>
+          </section>
+
+          <section class="home-card briefing-card">
+            <div class="home-head">
+              <span class="home-title">☀️ 오늘의 모닝 브리핑</span>
+              <span id="briefDate" class="brief-date"></span>
+            </div>
+            <div id="briefBody" class="brief-body"></div>
+          </section>
+
           <section class="home-card">
             <div class="home-head">
               <span class="home-title">💰 AI 직원 인건비 현황</span>
@@ -102,6 +137,10 @@
                 <span class="agent-sub">기획/카피</span>
                 <button type="button" class="toggle-chip on" data-toggle="agent-room">활성</button>
               </div>
+              <div class="agent-rating">
+                <span class="rating-score" data-score="agent-room">★ - (0)</span>
+                <button type="button" class="rate-btn" data-rate="agent-room">⭐ 평가</button>
+              </div>
             </div>
 
             <div class="agent-card" data-target="pickle" role="button" tabindex="0">
@@ -113,6 +152,10 @@
               <div class="agent-card-foot">
                 <span class="agent-sub">실행/검토</span>
                 <button type="button" class="toggle-chip on" data-toggle="pickle">활성</button>
+              </div>
+              <div class="agent-rating">
+                <span class="rating-score" data-score="pickle">★ - (0)</span>
+                <button type="button" class="rate-btn" data-rate="pickle">⭐ 평가</button>
               </div>
             </div>
 
@@ -126,6 +169,10 @@
                 <span class="agent-sub">전략/리서치</span>
                 <button type="button" class="toggle-chip on" data-toggle="gemini">활성</button>
               </div>
+              <div class="agent-rating">
+                <span class="rating-score" data-score="gemini">★ - (0)</span>
+                <button type="button" class="rate-btn" data-rate="gemini">⭐ 평가</button>
+              </div>
             </div>
 
             <div class="agent-card" data-target="dot" role="button" tabindex="0">
@@ -138,6 +185,10 @@
                 <span class="agent-sub">MCP 에이전트</span>
                 <button type="button" class="toggle-chip on" data-toggle="dot">활성</button>
               </div>
+              <div class="agent-rating">
+                <span class="rating-score" data-score="dot">★ - (0)</span>
+                <button type="button" class="rate-btn" data-rate="dot">⭐ 평가</button>
+              </div>
             </div>
 
             <div class="agent-card" data-target="groq" role="button" tabindex="0">
@@ -149,6 +200,10 @@
               <div class="agent-card-foot">
                 <span class="agent-sub">초고속 분석·팩트체크</span>
                 <button type="button" class="toggle-chip on" data-toggle="groq">활성</button>
+              </div>
+              <div class="agent-rating">
+                <span class="rating-score" data-score="groq">★ - (0)</span>
+                <button type="button" class="rate-btn" data-rate="groq">⭐ 평가</button>
               </div>
             </div>
 
@@ -323,6 +378,8 @@
         <div class="wiki-body">
           <label class="wiki-label" for="wikiGoal">🎯 회사 목표</label>
           <textarea id="wikiGoal" class="wiki-ta" rows="2"></textarea>
+          <label class="wiki-label" for="wikiGoalKrw">💰 이번 달 수익 목표(원)</label>
+          <input id="wikiGoalKrw" class="wiki-ta" type="number" inputmode="numeric" min="0" step="10000" placeholder="1000000" />
           <label class="wiki-label" for="wikiBylaws">📜 회사 사규</label>
           <textarea id="wikiBylaws" class="wiki-ta" rows="10"></textarea>
           <label class="wiki-label" for="wikiActive">📌 현재 진행 사업</label>
@@ -337,7 +394,24 @@
         </div>
       </div>
     </section>
+
+    <!-- 직원 평가 시트 -->
+    <div id="ratingSheet" class="rating-sheet hidden">
+      <div class="rating-panel">
+        <div class="rating-head">
+          <span id="ratingTitle">직원 평가</span>
+          <button id="ratingClose" class="ghost-btn" type="button">×</button>
+        </div>
+        <div id="ratingPeriod" class="rating-period"></div>
+        <div id="ratingStars" class="rating-stars"></div>
+        <textarea id="ratingComment" rows="2" placeholder="한 줄 피드백 (선택) — 다음 회의에 바로 반영됩니다"></textarea>
+        <div class="row-end gap-6">
+          <button id="ratingCancel" class="ghost-btn" type="button">취소</button>
+          <button id="ratingSave" class="primary-btn" type="button">평가 저장</button>
+        </div>
+      </div>
+    </div>
   </div>
-  <script src="app.js?v=20261213-11"></script>
+  <script src="app.js?v=20261213-12"></script>
 </body>
 </html>
