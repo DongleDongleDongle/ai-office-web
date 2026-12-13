@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>AI CO-WORK OFFICE · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261213" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -15,7 +15,7 @@
       <div class="login-card">
         <div class="badge">AI CO-WORK OFFICE</div>
         <h1>피클 × 뮤즈 × 제미나이 × Dot<br />AI CO-WORK OFFICE</h1>
-        <p class="sub">허용된 Google 계정으로 로그인하면 비서실 지시와 자동 회의 채팅방이 열립니다.</p>
+        <p class="sub">허용된 Google 계정으로 로그인하면 사장님 지시와 AI 협업방이 열립니다.</p>
         <div id="gSignInBtn" class="g-btn-wrap"></div>
         <p id="loginStatus" class="login-status"></p>
       </div>
@@ -34,59 +34,93 @@
         </div>
       </header>
 
-      <nav class="tabs tabs-3" role="tablist">
-        <button class="tab on" data-tab="office" type="button">비서실 지시</button>
-        <button class="tab" data-tab="room" type="button">에이전트 채팅방</button>
+      <nav class="tabs tabs-4" role="tablist">
+        <button class="tab on" data-tab="office" type="button">사장님 지시</button>
+        <button class="tab" data-tab="room-all" type="button">모든 AI 협업방</button>
+        <button class="tab" data-tab="room-custom" type="button">선택 협업방</button>
         <button class="tab" data-tab="archive" type="button">회의록</button>
       </nav>
 
-      <!-- 탭 1: 비서실 지시 (공통/개별 지시 · 연결상태 · 25초 폴링) -->
+      <!-- 탭 1: 사장님 지시 -->
       <div id="tab-office" class="tab-panel on">
         <div class="compose-box">
-          <div class="agent-cards agent-cards-4" id="targetCards">
-            <button type="button" class="agent-card on" data-target="all">
+          <div class="agent-cards agent-cards-2" id="targetCards">
+            <div class="agent-card on" data-target="all" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">📢</span>
                 <span class="agent-name">공통 지시</span>
-                <span class="conn-pill both">4사 모두</span>
+                <span class="conn-pill both" id="allCountPill">4명 활성</span>
               </div>
-              <div class="agent-sub">피클 + 뮤즈 + 제미나이 + Dot</div>
-            </button>
-            <button type="button" class="agent-card" data-target="agent-room">
+              <div class="agent-sub">활성화된 AI에게 동시 지시</div>
+            </div>
+
+            <div class="agent-card" data-target="agent-room" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">🎧</span>
                 <span class="agent-name">메타 뮤즈</span>
                 <span class="conn-pill" id="museStatusPill"><span class="dot"></span> 대기</span>
               </div>
-              <div class="agent-sub">Meta Muse · 기획/카피</div>
-            </button>
-            <button type="button" class="agent-card" data-target="pickle">
+              <div class="agent-card-foot">
+                <span class="agent-sub">기획/카피</span>
+                <button type="button" class="toggle-chip on" data-toggle="agent-room">활성</button>
+              </div>
+            </div>
+
+            <div class="agent-card" data-target="pickle" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">🥒</span>
                 <span class="agent-name">피클 AI</span>
                 <span class="conn-pill" id="pickleStatusPill"><span class="dot"></span> 대기</span>
               </div>
-              <div class="agent-sub">Pickle AI · 실행/검토</div>
-            </button>
-            <button type="button" class="agent-card" data-target="gemini">
+              <div class="agent-card-foot">
+                <span class="agent-sub">실행/검토</span>
+                <button type="button" class="toggle-chip on" data-toggle="pickle">활성</button>
+              </div>
+            </div>
+
+            <div class="agent-card" data-target="gemini" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">✨</span>
                 <span class="agent-name">Gemini</span>
                 <span class="conn-pill" id="geminiStatusPill"><span class="dot"></span> 대기</span>
               </div>
-              <div class="agent-sub">Google · 전략/리서치</div>
-            </button>
-            <button type="button" class="agent-card" data-target="dot">
+              <div class="agent-card-foot">
+                <span class="agent-sub">전략/리서치</span>
+                <button type="button" class="toggle-chip on" data-toggle="gemini">활성</button>
+              </div>
+            </div>
+
+            <div class="agent-card" data-target="dot" role="button" tabindex="0">
               <div class="agent-card-top">
                 <span class="agent-ico">⚫</span>
                 <span class="agent-name">ChatGPT Dot</span>
                 <span class="conn-pill" id="dotStatusPill"><span class="dot"></span> 대기</span>
               </div>
-              <div class="agent-sub">OpenAI · MCP 에이전트</div>
-            </button>
+              <div class="agent-card-foot">
+                <span class="agent-sub">MCP 에이전트</span>
+                <button type="button" class="toggle-chip on" data-toggle="dot">활성</button>
+              </div>
+            </div>
+
+            <div class="agent-card coming-soon" aria-disabled="true">
+              <div class="agent-card-top">
+                <span class="agent-ico">🚀</span>
+                <span class="agent-name">신규 직원 영입중</span>
+              </div>
+              <div class="agent-card-foot">
+                <span class="agent-sub">새로운 AI 합류 예정</span>
+                <span class="soon-badge">준비중</span>
+              </div>
+            </div>
           </div>
-          <div id="officeTargetHint" class="mode-hint">피클 AI, 메타 뮤즈, Gemini, ChatGPT Dot에게 동시에 공통 지시를 보냅니다.</div>
-          <textarea id="officeInput" rows="3" placeholder="지시할 내용을 입력해 주세요…"></textarea>
+
+          <div class="active-bar">
+            <span id="activeSummary" class="active-summary">활성 AI: 메타 뮤즈 · 피클 AI · Gemini · ChatGPT Dot</span>
+            <button id="openCustomRoomBtn" class="mini-link-btn" type="button">선택 협업방 열기 →</button>
+          </div>
+
+          <div id="officeTargetHint" class="mode-hint">활성화된 AI에게 동시에 공통 지시를 보냅니다.</div>
+          <textarea id="officeInput" rows="3" placeholder="사장님 지시 내용을 입력해 주세요…"></textarea>
           <div class="row-end">
             <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>
           </div>
@@ -98,25 +132,21 @@
         <div id="officeList" class="office-list"></div>
       </div>
 
-      <!-- 탭 2: 에이전트 채팅방 (28초 폴링 · 3인 구분 · 4~20·무제한턴 자동 회의) -->
-      <div id="tab-room" class="tab-panel">
+      <!-- 탭 2: 모든 AI 협업방 -->
+      <div id="tab-room-all" class="tab-panel">
         <div class="room-bar">
-          <span id="roomStatus" class="room-status">다음 답변을 기다려요</span>
+          <span id="roomAllStatus" class="room-status">4명 전체 협업방 · 대기 중</span>
           <div class="room-actions">
-            <button id="stopMeetingBtn" class="danger-btn hidden" type="button">🛑 회의 멈추기</button>
-            <button id="cleanBtn" class="ghost-btn" type="button">정리</button>
-            <button id="restoreBtn" class="ghost-btn" type="button">되돌리기</button>
+            <button id="stopAllBtn" class="danger-btn hidden" type="button">🛑 회의 멈추기</button>
+            <button id="cleanAllBtn" class="ghost-btn" type="button">정리</button>
+            <button id="restoreAllBtn" class="ghost-btn" type="button">되돌리기</button>
           </div>
         </div>
-
-        <div id="chatFeed" class="chat-feed"></div>
-
+        <div id="chatFeedAll" class="chat-feed"></div>
         <div class="chat-composer">
           <div class="mode-row">
-            <div class="seg" id="modeSeg">
-              <button type="button" class="seg-btn on" data-mode="meeting">🤝 자동 회의</button>
-            </div>
-            <div class="pills" id="turnPills">
+            <div class="seg"><span class="seg-btn on">🤝 모든 AI 자동 회의</span></div>
+            <div class="pills" id="turnPillsAll">
               <button type="button" class="pill on" data-turns="4">4턴</button>
               <button type="button" class="pill" data-turns="6">6턴</button>
               <button type="button" class="pill" data-turns="8">8턴</button>
@@ -125,15 +155,47 @@
               <button type="button" class="pill" data-turns="999">무제한 ♾️</button>
             </div>
           </div>
-          <div id="modeHint" class="mode-hint">메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 4턴 동안 4자 자동 회의를 진행합니다.</div>
+          <div id="modeHintAll" class="mode-hint">메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 4턴 동안 협업합니다.</div>
           <div class="input-row">
-            <textarea id="roomInput" rows="2" placeholder="회의 주제나 메시지를 입력… ('멈춰' 입력 시 회의 중단)"></textarea>
-            <button id="roomSendBtn" class="primary-btn" type="button">전송</button>
+            <textarea id="roomAllInput" rows="2" placeholder="모든 AI 협업방 주제 입력…"></textarea>
+            <button id="roomAllSendBtn" class="primary-btn" type="button">전송</button>
           </div>
         </div>
       </div>
 
-      <!-- 탭 3: 회의록 모아보기 -->
+      <!-- 탭 3: 선택 협업방 (활성화된 AI만 참여 · 다중 방 스위처) -->
+      <div id="tab-room-custom" class="tab-panel">
+        <div class="room-switcher" id="roomSwitcher"></div>
+        <div class="room-bar">
+          <span id="roomCustomStatus" class="room-status">선택 협업방 · 대기 중</span>
+          <div class="room-actions">
+            <button id="stopCustomBtn" class="danger-btn hidden" type="button">🛑 회의 멈추기</button>
+            <button id="cleanCustomBtn" class="ghost-btn" type="button">정리</button>
+            <button id="restoreCustomBtn" class="ghost-btn" type="button">되돌리기</button>
+          </div>
+        </div>
+        <div id="chatFeedCustom" class="chat-feed"></div>
+        <div class="chat-composer">
+          <div class="mode-row">
+            <div class="seg"><span class="seg-btn on">🎯 선택 AI 자동 회의</span></div>
+            <div class="pills" id="turnPillsCustom">
+              <button type="button" class="pill on" data-turns="4">4턴</button>
+              <button type="button" class="pill" data-turns="6">6턴</button>
+              <button type="button" class="pill" data-turns="8">8턴</button>
+              <button type="button" class="pill" data-turns="12">12턴</button>
+              <button type="button" class="pill" data-turns="20">20턴</button>
+              <button type="button" class="pill" data-turns="999">무제한 ♾️</button>
+            </div>
+          </div>
+          <div id="modeHintCustom" class="mode-hint">선택된 AI끼리만 4턴 동안 협업합니다.</div>
+          <div class="input-row">
+            <textarea id="roomCustomInput" rows="2" placeholder="선택 AI 협업방 주제 입력…"></textarea>
+            <button id="roomCustomSendBtn" class="primary-btn" type="button">전송</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 4: 회의록 -->
       <div id="tab-archive" class="tab-panel">
         <div class="archive-top">
           <input id="archiveSearch" class="archive-search" type="search" placeholder="주제 · 내용 검색…" />
@@ -142,6 +204,6 @@
       </div>
     </section>
   </div>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261213"></script>
 </body>
 </html>
