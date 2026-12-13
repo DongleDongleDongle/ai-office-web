@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>준's AI 사무실 · 피클 × 뮤즈 × 제미나이 × Dot</title>
-  <link rel="stylesheet" href="style.css?v=20261213-7" />
+  <link rel="stylesheet" href="style.css?v=20261213-8" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
 </head>
@@ -30,7 +30,7 @@
           <span id="userEmail" class="user-email"></span>
         </div>
         <div class="topbar-r">
-          <span id="lastCheckBadge" class="last-check hidden"><span class="dot on"></span> <span id="lastCheckTime"></span></span>
+          <span id="lastCheckBadge" class="last-check"><span class="att-label">🏢 직원 출근현황</span><span class="dot on"></span> <span id="lastCheckTime">확인 중</span></span>
           <button id="logoutBtn" class="ghost-btn" type="button">로그아웃</button>
         </div>
       </header>
@@ -96,7 +96,7 @@
               <div class="agent-card-top">
                 <span class="agent-ico">🎧</span>
                 <span class="agent-name">메타 뮤즈</span>
-                <span class="conn-pill" id="museStatusPill"><span class="dot"></span> 대기</span>
+                <span class="conn-pill" id="museStatusPill"><span class="dot"></span> 미출근</span>
               </div>
               <div class="agent-card-foot">
                 <span class="agent-sub">기획/카피</span>
@@ -108,7 +108,7 @@
               <div class="agent-card-top">
                 <span class="agent-ico">🥒</span>
                 <span class="agent-name">피클 AI</span>
-                <span class="conn-pill" id="pickleStatusPill"><span class="dot"></span> 대기</span>
+                <span class="conn-pill" id="pickleStatusPill"><span class="dot"></span> 미출근</span>
               </div>
               <div class="agent-card-foot">
                 <span class="agent-sub">실행/검토</span>
@@ -120,7 +120,7 @@
               <div class="agent-card-top">
                 <span class="agent-ico">✨</span>
                 <span class="agent-name">Gemini</span>
-                <span class="conn-pill" id="geminiStatusPill"><span class="dot"></span> 대기</span>
+                <span class="conn-pill" id="geminiStatusPill"><span class="dot"></span> 미출근</span>
               </div>
               <div class="agent-card-foot">
                 <span class="agent-sub">전략/리서치</span>
@@ -132,7 +132,7 @@
               <div class="agent-card-top">
                 <span class="agent-ico">⚫</span>
                 <span class="agent-name">ChatGPT Dot</span>
-                <span class="conn-pill" id="dotStatusPill"><span class="dot"></span> 대기</span>
+                <span class="conn-pill" id="dotStatusPill"><span class="dot"></span> 미출근</span>
               </div>
               <div class="agent-card-foot">
                 <span class="agent-sub">MCP 에이전트</span>
@@ -144,7 +144,7 @@
               <div class="agent-card-top">
                 <span class="agent-ico">⚡</span>
                 <span class="agent-name">Groq</span>
-                <span class="conn-pill" id="groqStatusPill"><span class="dot"></span> 대기</span>
+                <span class="conn-pill" id="groqStatusPill"><span class="dot"></span> 미출근</span>
               </div>
               <div class="agent-card-foot">
                 <span class="agent-sub">초고속 분석·팩트체크</span>
@@ -338,6 +338,6 @@
       </div>
     </section>
   </div>
-  <script src="app.js?v=20261213-9"></script>
+  <script src="app.js?v=20261213-10"></script>
 </body>
 </html>

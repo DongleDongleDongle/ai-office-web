@@ -212,7 +212,7 @@
       var el = $(pair[1]);
       if (el) {
         el.className = "conn-pill" + (info.connected ? " online" : "");
-        el.innerHTML = '<span class="dot"></span> ' + (info.connected ? "연결됨" : "대기");
+        el.innerHTML = '<span class="dot"></span> ' + (info.connected ? "출근 중" : "미출근");
       }
     });
   }
