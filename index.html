@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AI CO-WORK OFFICE · 피클 × 뮤즈 × 제미나이</title>
+  <title>AI CO-WORK OFFICE · 피클 × 뮤즈 × 제미나이 × Dot</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js"></script>
@@ -14,7 +14,7 @@
     <section id="loginView" class="login-view">
       <div class="login-card">
         <div class="badge">AI CO-WORK OFFICE</div>
-        <h1>피클 × 뮤즈 × 제미나이<br />AI CO-WORK OFFICE</h1>
+        <h1>피클 × 뮤즈 × 제미나이 × Dot<br />AI CO-WORK OFFICE</h1>
         <p class="sub">허용된 Google 계정으로 로그인하면 비서실 지시와 자동 회의 채팅방이 열립니다.</p>
         <div id="gSignInBtn" class="g-btn-wrap"></div>
         <p id="loginStatus" class="login-status"></p>
@@ -48,9 +48,9 @@
               <div class="agent-card-top">
                 <span class="agent-ico">📢</span>
                 <span class="agent-name">공통 지시</span>
-                <span class="conn-pill both">3사 모두</span>
+                <span class="conn-pill both">4사 모두</span>
               </div>
-              <div class="agent-sub">피클 + 뮤즈 + 제미나이</div>
+              <div class="agent-sub">피클 + 뮤즈 + 제미나이 + Dot</div>
             </button>
             <button type="button" class="agent-card" data-target="agent-room">
               <div class="agent-card-top">
@@ -76,8 +76,16 @@
               </div>
               <div class="agent-sub">Google · 전략/리서치</div>
             </button>
+            <button type="button" class="agent-card" data-target="dot">
+              <div class="agent-card-top">
+                <span class="agent-ico">⚫</span>
+                <span class="agent-name">ChatGPT Dot</span>
+                <span class="conn-pill" id="dotStatusPill"><span class="dot"></span> 대기</span>
+              </div>
+              <div class="agent-sub">OpenAI · MCP 에이전트</div>
+            </button>
           </div>
-          <div id="officeTargetHint" class="mode-hint">피클 AI, 메타 뮤즈, Gemini에게 동시에 공통 지시를 보냅니다.</div>
+          <div id="officeTargetHint" class="mode-hint">피클 AI, 메타 뮤즈, Gemini, ChatGPT Dot에게 동시에 공통 지시를 보냅니다.</div>
           <textarea id="officeInput" rows="3" placeholder="지시할 내용을 입력해 주세요…"></textarea>
           <div class="row-end">
             <button id="officeSendBtn" class="primary-btn" type="button">지시 보내기</button>

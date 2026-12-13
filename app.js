@@ -86,6 +86,7 @@
     var muse = agents.muse || {};
     var pickle = agents.pickle || {};
     var gemini = agents.gemini || {};
+    var dot = agents.dot || {};
 
     var mp = $("#museStatusPill");
     if (mp) {
@@ -102,11 +103,17 @@
       gp.className = "conn-pill" + (gemini.connected ? " online" : "");
       gp.innerHTML = '<span class="dot"></span> ' + (gemini.connected ? "연결됨" : "대기");
     }
+    var dp = $("#dotStatusPill");
+    if (dp) {
+      dp.className = "conn-pill" + (dot.connected ? " online" : "");
+      dp.innerHTML = '<span class="dot"></span> ' + (dot.connected ? "연결됨" : "대기");
+    }
   }
 
   function actorMeta(source) {
     if (source === "pickle") return { cls: "pickle", name: "피클 AI", init: "피" };
     if (source === "gemini") return { cls: "gemini", name: "Gemini", init: "제" };
+    if (source === "dot") return { cls: "dot", name: "ChatGPT Dot", init: "D" };
     return { cls: "muse", name: "메타 뮤즈", init: "뮤" };
   }
 
@@ -319,11 +326,12 @@
 
   function updateTargetHint() {
     var hints = {
-      "all": "피클 AI, 메타 뮤즈, Gemini에게 동시에 공통 지시를 보냅니다. ('멈춰' 전송 시 진행 중인 회의 중단)",
+      "all": "피클 AI, 메타 뮤즈, Gemini, ChatGPT Dot에게 동시에 공통 지시를 보냅니다. ('멈춰' 전송 시 진행 중인 회의 중단)",
       "both": "피클 AI와 메타 뮤즈에게 동시에 공통 지시를 보냅니다.",
       "agent-room": "메타 뮤즈가 60초마다 새 지시를 확인하고 답변해요.",
       "pickle": "피클 AI가 5분마다 새 지시를 확인하고 답변해요.",
-      "gemini": "Gemini가 전략·리서치 관점으로 바로 답변해요."
+      "gemini": "Gemini가 전략·리서치 관점으로 바로 답변해요.",
+      "dot": "ChatGPT Dot이 MCP 플러그인으로 연결되어 답변해요."
     };
     $("#officeTargetHint").textContent = hints[state.officeTarget] || "";
   }
@@ -341,7 +349,7 @@
     var tLabel = state.turns >= 900 ? "무제한(결론 나거나 중단할 때까지)" : (state.turns + "턴 동안");
     $("#modeHint").textContent =
       state.mode === "meeting"
-        ? "메타 뮤즈 ↔ 피클 AI ↔ Gemini가 " + tLabel + " 3자 자동 회의를 진행합니다."
+        ? "메타 뮤즈 ↔ 피클 AI ↔ Gemini ↔ ChatGPT Dot이 " + tLabel + " 4자 자동 회의를 진행합니다."
         : "메타 뮤즈에게 1회 질문을 보냅니다.";
   }
 

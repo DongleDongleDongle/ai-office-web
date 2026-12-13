@@ -11,6 +11,8 @@
   --muse-ink: #4c2799;
   --gemini: #e8f0fe;
   --gemini-ink: #174ea6;
+  --dot: #eceff1;
+  --dot-ink: #1f2937;
   --accent: #1b64da;
   --green: #12b886;
   --red: #e03131;
@@ -98,6 +100,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .avatar.pickle { background: var(--pickle); color: var(--pickle-ink); }
 .avatar.muse { background: var(--muse); color: var(--muse-ink); }
 .avatar.gemini { background: var(--gemini); color: var(--gemini-ink); }
+.avatar.dot { background: var(--dot); color: var(--dot-ink); }
 
 .bubble-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .msg-row.me .bubble-wrap { align-items: flex-end; }
@@ -109,6 +112,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .bubble.pickle { background: var(--pickle); color: #12382c; border-top-left-radius: 4px; }
 .bubble.muse { background: var(--muse); color: #2b1657; border-top-left-radius: 4px; }
 .bubble.gemini { background: var(--gemini); color: var(--gemini-ink); border-top-left-radius: 4px; }
+.bubble.dot { background: var(--dot); color: var(--dot-ink); border-top-left-radius: 4px; }
 
 .relay-pill { align-self: center; font-size: 11px; color: var(--muted); background: #eaecef; padding: 4px 10px; border-radius: 999px; }
 
