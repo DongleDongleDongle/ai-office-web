@@ -169,6 +169,13 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
   .user-email { display: none; }
 }
 
+/* 폴드 커버처럼 아주 좁은 화면(≤359px): 출근현황 라벨을 줄여 가로 넘침 방지 */
+@media (max-width: 359px) {
+  .last-check .att-label { display: none; }
+  .topbar-r { gap: 4px; }
+  .ghost-btn { padding-left: 8px; padding-right: 8px; }
+}
+
 /* ===== 사장님 업무 첫 화면 카드 ===== */
 .tabs.tabs-many { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
 .tabs.tabs-many::-webkit-scrollbar { display: none; }
