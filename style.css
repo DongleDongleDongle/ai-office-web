@@ -390,12 +390,14 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
   #tab-office .home-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   #tab-office .compose-box {
     grid-column: 1; grid-row: 1;
+    align-self: stretch;          /* 남는 높이는 입력창이 차지한다 */
     border: 1px solid var(--line);
     border-radius: 14px;
     background: #fff;
     padding: 12px 13px;
     gap: 8px;
   }
+  #tab-office .compose-box #officeInput { flex: 1 1 auto; min-height: 96px; }
   #tab-office .home-col-l { grid-column: 1; grid-row: 2; }
   #tab-office .home-col-r { grid-column: 2; grid-row: 1 / span 2; }
   #tab-office .staff-card .agent-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -421,7 +423,6 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
     grid-template-areas:
       "top top"
       "form form"
-      "pending label"
       "pending history";
     align-items: start;
     align-content: start;
@@ -429,8 +430,14 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
   #tab-inbox .board-top { grid-area: top; padding: 10px 18px; }
   #tab-inbox .task-form { grid-area: form; padding: 12px 18px; }
   #tab-inbox #inboxPending { grid-area: pending; padding: 12px 10px 12px 18px; }
-  #tab-inbox .sec-label { grid-area: label; padding: 12px 18px 4px 10px; }
-  #tab-inbox #inboxHistory { grid-area: history; padding: 0 18px 24px 10px; }
+  #tab-inbox .sec-label { display: none; }
+  #tab-inbox #inboxHistory { grid-area: history; padding: 12px 18px 24px 10px; }
+  #tab-inbox #inboxHistory::before {
+    content: "처리 완료 이력";
+    display: block;
+    font-size: 11.5px; font-weight: 700; color: var(--muted);
+    margin: 0 0 8px 2px;
+  }
 
   /* ── 업무 데이터베이스: 2열 입력 그리드 ───────────────────── */
   #tab-database .board-top { padding: 10px 18px; }
