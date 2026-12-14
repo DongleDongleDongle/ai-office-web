@@ -26,12 +26,19 @@
   };
 
   var TASK_STATUSES = [
-    { id: "todo", label: "대기" },
-    { id: "in_progress", label: "진행 중" },
-    { id: "review", label: "결재 대기" },
-    { id: "done", label: "완료" },
-    { id: "hold", label: "보류" }
+    { id: "todo", label: "대기", ico: "🕒" },
+    { id: "in_progress", label: "진행 중", ico: "⚙️" },
+    { id: "pending_approval", label: "결재 대기", ico: "📝" },
+    { id: "hold", label: "보류", ico: "🔁" },
+    { id: "done", label: "완료", ico: "✅" }
   ];
+  var STATUS_HINT = {
+    todo: "▶ 진행 지시로 담당 AI에게 작업을 배달합니다",
+    in_progress: "끝나면 자동으로 결재 대기로 올라갑니다",
+    pending_approval: "결재함에서 승인=완료, 반려=보류",
+    hold: "보완 사항을 반영해 다시 진행할 수 있습니다",
+    done: "사장님 승인까지 끝난 업무입니다"
+  };
   var APPROVAL_LABEL = { approved: "✅ 승인", rejected: "❌ 반려", revision_requested: "✏️ 수정 지시", pending: "⏳ 결재 대기" };
   var PAYROLL = [
     { id: "pickle", ico: "🥒", name: "피클", cost: "무료" },
@@ -421,8 +428,21 @@
   function ownerMeta(id) { return AGENT_META[id] || { cls: "dot", name: id, short: id, ico: "🤖", init: "?" }; }
 
   function statusLabel(id) {
-    var hit = TASK_STATUSES.filter(function (s) { return s.id === id; })[0];
+    var key = id === "review" ? "pending_approval" : id;
+    var hit = TASK_STATUSES.filter(function (s) { return s.id === key; })[0];
     return hit ? hit.label : (id || "대기");
+  }
+
+  /* 짧은 알림 토스트(저장·실행 결과 안내) */
+  function toast(msg, kind) {
+    var el = document.createElement("div");
+    el.className = "toast" + (kind ? " " + kind : "");
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(function () { el.classList.add("out"); }, 2300);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2900);
   }
 
   function shortTime(iso) {
@@ -453,7 +473,7 @@
     renderBriefing();
     renderStaffRatings();
 
-    var order = { todo: 0, in_progress: 1, review: 2, hold: 3, done: 4 };
+    var order = { todo: 0, in_progress: 1, pending_approval: 2, hold: 3, done: 4 };
     var open = state.tasks.filter(function (t) { return t.status !== "done"; });
     open.sort(function (a, b) {
       var d = (order[a.status] || 0) - (order[b.status] || 0);
@@ -680,42 +700,116 @@
   /* ---------- 업무 보드 ---------- */
   function taskCardHtml(t) {
     var m = ownerMeta(t.owner);
+    var st = t.status === "review" ? "pending_approval" : t.status;
+    var runOk = st === "todo" || st === "hold" || st === "in_progress";
     var statusBtns = TASK_STATUSES.map(function (s) {
-      return '<button type="button" class="t-btn' + (t.status === s.id ? " on" : "") + '" data-set="' + s.id +
+      return '<button type="button" class="t-btn' + (st === s.id ? " on" : "") + '" data-set="' + s.id +
         '" data-id="' + esc(t.id) + '">' + s.label + "</button>";
     }).join("");
     var ownerOpts = Object.keys(AGENT_META).map(function (k) {
       return '<option value="' + k + '"' + (t.owner === k ? " selected" : "") + ">" + AGENT_META[k].name + "</option>";
     }).join("");
+
+    var head = '<div class="task-card-top">' +
+      '<span class="owner-chip">' + m.ico + " " + esc(m.short) + "</span>" +
+      '<span class="status-chip ' + esc(st) + '">' + esc(statusLabel(st)) + "</span>" +
+      '<button type="button" class="task-del" data-del="' + esc(t.id) + '">×</button></div>';
+
+    var body = '<div class="task-title">' + esc(t.title) + "</div>";
+    if (t.description) body += '<div class="task-desc">' + esc(t.description) + "</div>";
+
+    if (st === "hold" && t.revision_note) {
+      body += '<div class="rev-note"><b>🔄 사장님 보완 사항</b><span>' + esc(t.revision_note) + "</span></div>";
+    }
+    if (st === "pending_approval" && t.result_summary) {
+      body += '<div class="task-result"><b>📄 제출 결과</b><span>' + esc(t.result_summary) + "</span></div>";
+    }
+    if (st === "done" && t.result_summary) {
+      body += '<div class="task-result done"><b>✅ 완료 결과</b><span>' + esc(t.result_summary) + "</span></div>";
+    }
+    if (t.deliverables) body += '<div class="task-deliv">📎 ' + esc(t.deliverables) + "</div>";
+
+    var actions = '<div class="task-actions">';
+    if (st === "todo") {
+      actions += '<button type="button" class="run-btn" data-run="' + esc(t.id) + '">▶ 진행 지시</button>';
+    } else if (st === "hold") {
+      actions += '<button type="button" class="run-btn rerun" data-run="' + esc(t.id) + '">🔄 보완 재진행</button>';
+    } else if (st === "in_progress") {
+      actions += '<span class="run-badge on">⚙️ 진행 중' + (t.run_count ? " · " + t.run_count + "회차" : "") + "</span>";
+      if (runOk) actions += '<button type="button" class="run-btn subtle" data-run="' + esc(t.id) + '">↻ 재지시</button>';
+    } else if (st === "pending_approval") {
+      actions += '<button type="button" class="run-btn go" data-inbox="1">📝 결재함 보기 →</button>';
+    } else if (st === "done") {
+      actions += '<span class="run-badge done">✅ 완료' + (t.run_count ? " · " + t.run_count + "회차" : "") + "</span>";
+    }
+    actions += "</div>";
+
+    var autoOn = !!t.auto_run;
+    var auto = (st === "pending_approval" || st === "done") ? "" :
+      '<button type="button" class="auto-toggle' + (autoOn ? " on" : "") + '" data-auto="' + esc(t.id) +
+      '" data-on="' + (autoOn ? "1" : "0") + '" title="자동진행: 대기·보류 업무를 5분 릴레이가 자동으로 착수">' +
+      "🤖 자동진행 " + (autoOn ? "ON" : "OFF") + "</button>";
+
+    var meta = '<div class="task-time">' +
+      (t.last_run_at ? "최근 지시 " + esc(shortTime(t.last_run_at)) + " · " : "") +
+      "수정 " + esc(shortTime(t.updated_at)) + "</div>";
+
     return '<article class="task-card" data-id="' + esc(t.id) + '">' +
-      '<div class="task-card-top"><span class="owner-chip">' + m.ico + " " + esc(m.short) + '</span>' +
-      '<button type="button" class="task-del" data-del="' + esc(t.id) + '">×</button></div>' +
-      '<div class="task-title">' + esc(t.title) + "</div>" +
-      (t.description ? '<div class="task-desc">' + esc(t.description) + "</div>" : "") +
-      (t.deliverables ? '<div class="task-deliv">📎 ' + esc(t.deliverables) + "</div>" : "") +
+      head + body + actions + auto +
       '<div class="task-status-row">' + statusBtns + "</div>" +
       '<select class="task-owner-sel" data-owner="' + esc(t.id) + '">' + ownerOpts + "</select>" +
-      '<div class="task-time">수정 ' + esc(shortTime(t.updated_at)) + "</div>" +
+      meta +
       "</article>";
   }
 
   function renderBoard() {
     var counts = state.taskCounts || {};
+    var autoCount = state.tasks.filter(function (t) { return t.auto_run; }).length;
     $("#boardSummary").textContent = TASK_STATUSES.map(function (s) {
+      return s.ico + " " + (counts[s.id] || 0);
+    }).join(" · ") + (autoCount ? " · 🤖 " + autoCount : "");
+    $("#boardSummary").title = TASK_STATUSES.map(function (s) {
       return s.label + " " + (counts[s.id] || 0);
     }).join(" · ");
 
     var cols = $("#boardCols");
     cols.innerHTML = TASK_STATUSES.map(function (s) {
-      var list = state.tasks.filter(function (t) { return t.status === s.id; });
+      var list = state.tasks.filter(function (t) {
+        var st = t.status === "review" ? "pending_approval" : t.status;
+        return st === s.id;
+      });
       var cards = list.length
         ? list.map(taskCardHtml).join("")
         : '<div class="board-empty">비어 있음</div>';
       return '<div class="board-col" data-status="' + s.id + '">' +
-        '<div class="board-col-head"><span>' + s.label + '</span><span class="cnt">' + list.length + "</span></div>" +
+        '<div class="board-col-head"><span>' + s.ico + " " + s.label + '</span><span class="cnt">' + list.length + "</span></div>" +
+        '<div class="board-hint">' + esc(STATUS_HINT[s.id] || "") + "</div>" +
         '<div class="board-col-list">' + cards + "</div></div>";
     }).join("");
 
+    cols.querySelectorAll(".run-btn[data-run]").forEach(function (btn) {
+      btn.addEventListener("click", function () { runTask(btn.dataset.run, btn); });
+    });
+    cols.querySelectorAll("[data-inbox]").forEach(function (btn) {
+      btn.addEventListener("click", function () { switchTab("inbox"); });
+    });
+    cols.querySelectorAll(".auto-toggle[data-auto]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var on = btn.dataset.on !== "1";
+        btn.disabled = true;
+        try {
+          await api("/api/office/tasks/" + encodeURIComponent(btn.dataset.auto) , {
+            method: "PATCH",
+            body: JSON.stringify({ auto_run: on })
+          });
+          toast(on ? "🤖 자동진행 ON — 대기 업무를 자동으로 착수합니다" : "자동진행 OFF로 바꿨습니다", on ? "ok" : "");
+          await syncFeed();
+        } catch (err) {
+          toast("자동진행 변경 실패 — 다시 시도해 주세요", "warn");
+          btn.disabled = false;
+        }
+      });
+    });
     cols.querySelectorAll(".t-btn[data-set]").forEach(function (btn) {
       btn.addEventListener("click", function () { patchTask(btn.dataset.id, { status: btn.dataset.set }); });
     });
@@ -745,6 +839,31 @@
     });
   }
 
+  async function runTask(id, btn) {
+    if (!id) return;
+    if (btn) { btn.disabled = true; btn.textContent = "지시 전달 중…"; }
+    try {
+      var out = await api("/api/office/tasks/" + encodeURIComponent(id) + "/run", {
+        method: "POST",
+        body: JSON.stringify({ trigger: "manual" })
+      });
+      var owner = ownerMeta((out.task || {}).owner || "");
+      if (out.auto_started) {
+        toast(owner.ico + " " + owner.short + "가 바로 실행 중입니다…", "ok");
+      } else if (out.manual) {
+        toast("사장님 직접 업무로 진행 중 처리했습니다");
+      } else {
+        toast(owner.ico + " " + owner.short + "에게 지시를 전달했습니다 · 진행 중", "ok");
+      }
+      await syncFeed();
+    } catch (err) {
+      var msg = (err && err.message) || "요청 실패";
+      toast(msg === "409" ? "이미 결재 대기 또는 완료된 업무입니다" : msg, "warn");
+      if (btn) { btn.disabled = false; btn.textContent = "▶ 진행 지시"; }
+      await syncFeed();
+    }
+  }
+
   async function patchTask(id, patch) {
     try {
       await api("/api/office/tasks/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(patch) });
@@ -753,20 +872,27 @@
   }
 
   /* ---------- 결재함 ---------- */
+  function taskTitleById(id) {
+    var hit = (state.tasks || []).filter(function (t) { return t.id === id; })[0];
+    return hit ? hit.title : id;
+  }
+
   function approvalCardHtml(a, canDecide) {
     var chips = '<span class="status-chip ' + esc(a.status) + '">' + esc(APPROVAL_LABEL[a.status] || a.status) + "</span>";
-    var linked = a.task_id ? "<span>연결 업무 " + esc(a.task_id) + "</span>" : "";
-    var meta = '<div class="inbox-meta"><span>기안 ' + esc(a.proposer || "피클") + "</span>" + linked +
+    var linked = a.task_id ? "<span>업무 · " + esc(taskTitleById(a.task_id)) + "</span>" : "";
+    var proposer = ownerMeta(a.proposer || "pickle");
+    var meta = '<div class="inbox-meta"><span>기안 ' + proposer.ico + " " + esc(proposer.short) + "</span>" + linked +
       "<span>" + esc(shortTime(a.created_at)) + "</span>" +
       (a.decided_at ? "<span>결재 " + esc(shortTime(a.decided_at)) + "</span>" : "") + "</div>";
     var actions = "";
     if (canDecide) {
-      actions = '<textarea class="inbox-comment" rows="2" data-comment="' + esc(a.id) + '" placeholder="코멘트(선택) — 수정 지시·반려 사유"></textarea>' +
+      actions = '<textarea class="inbox-comment" rows="2" data-comment="' + esc(a.id) + '" placeholder="보완할 사항 (반려·수정 지시 시 필수)"></textarea>' +
         '<div class="inbox-actions">' +
-        '<button type="button" class="decide-btn approve" data-decide="approved" data-id="' + esc(a.id) + '">✅ 승인</button>' +
-        '<button type="button" class="decide-btn revise" data-decide="revision_requested" data-id="' + esc(a.id) + '">✏️ 수정 지시</button>' +
-        '<button type="button" class="decide-btn reject" data-decide="rejected" data-id="' + esc(a.id) + '">❌ 반려</button>' +
-        "</div>";
+        '<button type="button" class="decide-btn approve" data-decide="approved" data-id="' + esc(a.id) + '">✅ 승인 → 완료</button>' +
+        '<button type="button" class="decide-btn revise" data-decide="revision_requested" data-id="' + esc(a.id) + '">✏️ 수정 지시 → 보류</button>' +
+        '<button type="button" class="decide-btn reject" data-decide="rejected" data-id="' + esc(a.id) + '">❌ 반려 → 보류</button>' +
+        "</div>"+
+        '<div class="inbox-hint">승인하면 업무가 <b>완료</b>, 반려·수정 지시하면 <b>보류</b>로 내려가 보완 후 재진행할 수 있습니다.</div>';
     } else if (a.boss_comment) {
       actions = '<div class="inbox-artifacts">사장님 코멘트: ' + esc(a.boss_comment) + "</div>";
     }
@@ -774,7 +900,7 @@
       '<div class="inbox-head"><span class="inbox-title">' + esc(a.title) + "</span>" + chips + "</div>" +
       meta +
       (a.summary ? '<div class="inbox-summary">' + esc(a.summary) + "</div>" : "") +
-      (a.artifacts ? '<div class="inbox-artifacts">' + esc(a.artifacts) + "</div>" : "") +
+      (a.artifacts ? '<div class="inbox-artifacts">📎 ' + esc(a.artifacts) + "</div>" : "") +
       actions +
       "</article>";
   }
@@ -800,17 +926,29 @@
       root.querySelectorAll(".decide-btn[data-decide]").forEach(function (btn) {
         btn.addEventListener("click", async function () {
           var id = btn.dataset.id;
+          var decision = btn.dataset.decide;
           var ta = root.querySelector('[data-comment="' + id + '"]');
           var comment = ta ? ta.value.trim() : "";
+          if (decision !== "approved" && !comment) {
+            toast("보완할 사항을 먼저 적어 주세요 (반려·수정 지시)", "warn");
+            if (ta) ta.focus();
+            return;
+          }
           btn.disabled = true;
           try {
-            await api("/api/office/approvals/" + encodeURIComponent(id) + "/decide", {
+            var out = await api("/api/office/approvals/" + encodeURIComponent(id) + "/decide", {
               method: "POST",
-              body: JSON.stringify({ decision: btn.dataset.decide, comment: comment })
+              body: JSON.stringify({ decision: decision, comment: comment })
             });
+            if (decision === "approved") {
+              toast(out.task ? "✅ 승인 — 업무를 완료 처리했습니다" : "✅ 승인했습니다", "ok");
+            } else {
+              toast("🔁 업무를 보류로 내리고 보완 사항을 기록했습니다", "ok");
+            }
             await syncFeed();
           } catch (err) {
             btn.disabled = false;
+            toast((err && err.message) || "결재 처리에 실패했습니다", "warn");
             await syncFeed();
           }
         });
