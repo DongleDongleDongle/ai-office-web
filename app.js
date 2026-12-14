@@ -40,19 +40,28 @@
     { id: "dot", ico: "⚫", name: "ChatGPT Dot", cost: "월 $20 (Plus)" },
     { id: "groq", ico: "⚡", name: "Groq", cost: "무료" }
   ];
-  var WIKI_MARKERS = ["\n\n[업무 데이터베이스", "\n\n[회사 공통 지식창고"];
+  /* 서버(릴레이)가 AI에게 전달하려고 사장님 지시문 뒤에 덧붙이는 '자동 주입' 블록 헤더들.
+     원본 데이터는 그대로 두고, 화면에 그릴 때만 이 지점부터 잘라낸다. */
+  var INJECT_MARKERS = [
+    "[업무 데이터베이스",
+    "[회사 공통 지식창고",
+    "[🎯 본인 KPI",
+    "[사장님 직원 평가 피드백",
+    "[최근 회의 결론",
+    "[총괄 비서(",
+    "[직전 의견 (",
+    "[참고: 이전 턴",
+    "[⚡ 사장님 실시간 추가 지시",
+    "[지연 도착 의견"
+  ];
+  /* 회사명이 붙는 업무 DB 헤더(예: [Jun's International · 업무 데이터베이스 · 자동 주입]) */
+  var INJECT_HEAD_RE = /\[[^\]\n]{0,40}업무 데이터베이스[^\]\n]{0,30}\]/;
   var BRIEF_SECTIONS = [
     ["kdp", "📚 KDP"],
     ["trading", "📈 자동매매"],
     ["approvals", "📝 결재"],
     ["tasks", "🗂️ 업무"],
     ["priority", "🎯 오늘 우선순위"]
-  ];
-  var QUICK_PRESETS = [
-    { ico: "💡", label: "신규 수익모델 발굴", text: "Jun's International의 월 100만 원 수익 목표를 달성할 수 있는 새로운 무자본·소자본 수익 파이프라인 아이디어와 구체적 실행방안을 도출하라." },
-    { ico: "📊", label: "시장 동향 & 리스크 점검", text: "현재 진행 중인 KDP 컬러링북 및 부업 파이프라인과 관련하여 최신 트렌드와 잠재적 법령·계정 리스크를 집중 팩트체크하라." },
-    { ico: "🎨", label: "크리에이티브 콘텐츠 기획", text: "메타 뮤즈 주도로 신규 디지털 콘텐츠(BGM·숏폼 영상·디지털 템플릿 번들) 상품 기획 및 상세 카피 초안을 작성하라." },
-    { ico: "⚡", label: "실무 패키지 재설계", text: "과거 실패/보류 교훈(크몽 저가 경쟁 등)을 반영해 즉시 판매 가능한 10~20만 원대 소형 실무 패키지 서비스 모델을 현실성 위주로 재설계하라." }
   ];
   var LIB_CATEGORIES = { deliverable: "산출물", guide: "가이드", link: "링크", template: "템플릿" };
 
@@ -215,15 +224,29 @@
     return data;
   }
 
-  function stripPrefix(text) {
-    var out = String(text || "")
-      .replace(/^\[자동 회의\s+\d+\/(?:\d+|무제한)\]\s*/, "")
-      .replace(/^\[공통 지시\]\s*/, "");
-    WIKI_MARKERS.forEach(function (m) {
+  /* 말풍선 문구에서 자동 주입 블록을 잘라낸다(가장 먼저 나오는 헤더부터 끝까지). */
+  function cutInjected(text) {
+    var out = String(text || "");
+    var cut = out.length;
+    INJECT_MARKERS.forEach(function (m) {
       var i = out.indexOf(m);
-      if (i >= 0) out = out.slice(0, i);
+      if (i >= 0 && i < cut) cut = i;
     });
-    return out.trim();
+    var head = INJECT_HEAD_RE.exec(out);
+    if (head && head.index < cut) cut = head.index;
+    return cut < out.length ? out.slice(0, cut) : out;
+  }
+
+  function stripPrefix(text) {
+    var out = String(text || "");
+    var meetingPrefixed = false;
+    out = out.replace(/^\s*\[자동 회의\s+\d+\s*\/\s*(?:\d+|무제한)\]\s*/, function () {
+      meetingPrefixed = true;
+      return "";
+    });
+    out = out.replace(/^\s*\[공통 지시\]\s*/, "");
+    if (meetingPrefixed) out = out.replace(/^주제\s*[:：]\s*/, "");
+    return cutInjected(out).replace(/\s+$/, "").trim();
   }
 
   function turnsLabel(n) { return Number(n) >= 900 ? "무제한" : String(n); }
@@ -844,26 +867,6 @@
     }
   }
 
-  /* ---------- ⚡ 빠른 지시 프리셋 ---------- */
-  function bindPresets(boxSel, inputSel) {
-    var box = $(boxSel);
-    var input = $(inputSel);
-    if (!box || !input) return;
-    box.innerHTML = QUICK_PRESETS.map(function (p, i) {
-      return '<button type="button" class="preset-chip" data-preset="' + i + '"><b>' + p.ico + "</b> " + esc(p.label) + "</button>";
-    }).join("");
-    box.querySelectorAll("[data-preset]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var p = QUICK_PRESETS[Number(btn.dataset.preset)];
-        if (!p) return;
-        input.value = p.text;
-        sessionStorage.setItem(boxSel + ":preset", btn.dataset.preset);
-        input.focus();
-        box.querySelectorAll(".preset-chip").forEach(function (b) { b.classList.toggle("on", b === btn); });
-      });
-    });
-  }
-
   /* ---------- 📂 회사 자료실 ---------- */
   function libCardHtml(r) {
     var path = String(r.url_or_path || "");
@@ -1059,12 +1062,15 @@
         turnBadge = '<span class="bcast-badge">⚡ 추가 지시</span>';
       }
       if ((i.turn_index || 1) === 1 || i.is_boss_inject) {
+        // 회의 항목은 서버가 따로 보관한 순수 주제(i.topic)를 우선 쓰고,
+        // 없으면 자동 주입 블록을 걷어낸 지시문만 보여준다.
+        var bossText = (!i.is_boss_inject && i.topic) ? String(i.topic) : stripPrefix(i.message);
         html.push(
           '<div class="msg-row me">' +
           '<div class="avatar me">나</div>' +
           '<div class="bubble-wrap">' +
           '<div class="actor-line">' + turnBadge + '<span>나</span>' + timeSpan(i.created_at) + '</div>' +
-          '<div class="bubble me">' + esc(stripPrefix(i.message)) + '</div>' +
+          '<div class="bubble me">' + esc(bossText) + '</div>' +
           '</div></div>'
         );
       } else {
@@ -1755,8 +1761,6 @@
     $("#wikiSaveBtn").addEventListener("click", saveWiki);
 
     // ---- ⚡ 빠른 지시 프리셋 ----
-    bindPresets("#officePresets", "#officeInput");
-    bindPresets("#roomAllPresets", "#roomAllInput");
 
     // ---- 📂 회사 자료실 ----
     $("#libAddBtn").addEventListener("click", function () {
